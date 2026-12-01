@@ -15,6 +15,7 @@ export function createAssistantRoutes(options: {
   authenticated: RequestHandler;
   logger: AppLogger;
   provider?: LLMProvider;
+  knowledgeDirectory?: string;
 }) {
   const router = Router();
   const ipLimit = rateLimit({
@@ -23,7 +24,7 @@ export function createAssistantRoutes(options: {
   });
   const userLimit = createUserOrIpRateLimit(8, rateMessage);
   const query = createAssistant({
-    knowledge: loadKnowledge(),
+    knowledge: loadKnowledge(options.knowledgeDirectory),
     provider: options.provider ?? createProvider(options.env),
     record: (metrics) => options.logger.info(metrics, 'Assistant query completed'),
   });

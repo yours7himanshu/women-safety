@@ -7,7 +7,8 @@ const { accessLifetime, refreshLifetime } = require('../config/tokenGenerator');
 const { authSchemaRegister, authSchemaLogin } = require('../utils/validation_schema');
 const requireOwnedRecord = require('../middlewares/owner');
 
-const dummyHash = bcrypt.hashSync('unused-login-comparison', 10);
+// Bcrypt cost 10 for a public dummy string, used only to equalize unknown-user checks.
+const dummyHash = '$2b$10$0Xs0NSo4mTOaQpgYemnO5eUarf6Y13yPsIKO07/AZs/ER8NZqk/xS';
 const profile = ({ id, name, username }) => ({ id, name, username });
 const unauthorized = (res) => res.status(401).json({ error: { message: 'Invalid credentials or session' } });
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);

@@ -28,7 +28,7 @@ const db = require('./src/db/db');
 const User = require('./src/models/user');
 const userRoutes = require('./src/routes/userRoutes');
 const offerRouter = require('./src/routes/offerRouter');
-const proxyRouter = require('./src/routes/proxyRoutes');
+const createProxyRoutes = require('./src/routes/proxyRoutes');
 
 function createApp(env, deps = {}) {
   const tokens = createTokenCodec(env);
@@ -172,7 +172,7 @@ function createApp(env, deps = {}) {
   app.get('/ack/:token', createAckPageHandler(incidentService));
   app.use('/api/v1/u', userRoutes(sessions, env.NODE_ENV === 'production'));
   app.use('/api/v1/u', offerRouter);
-  app.use('/api/v1/proxy', proxyRouter);
+  app.use('/api/v1/proxy', createProxyRoutes());
   app.use('/api/v1', createContactRoutes({ service: contactService, authenticated: auth.authenticated }));
   app.use('/api/v1', createIncidentRoutes({
     service: incidentService,
@@ -186,7 +186,7 @@ function createApp(env, deps = {}) {
     optionalAuthenticated: auth.optionalAuthenticated,
   }));
   try {
-    app.use('/api/v1/assistant', createAssistantRoutes({ env, authenticated: auth.authenticated, logger }));
+    app.use('/api/v1/assistant', createAssistantRoutes({ env, authenticated: auth.authenticated, logger, knowledgeDirectory: deps.knowledgeDirectory }));
   } catch {
     logger.error('Assistant configuration unavailable.');
     app.post('/api/v1/assistant/query', auth.authenticated, (req, res) =>
@@ -197,8 +197,7 @@ function createApp(env, deps = {}) {
   return app;
 }
 
-async function start(env, deps = {}) {
-  const app = createApp(env, deps);
+async function prepareDatabase(env) {
   await db.connect(env.MONGO_URI);
   await Promise.all([
     User.createIndexes(),
@@ -211,6 +210,11 @@ async function start(env, deps = {}) {
     Journey.createIndexes(),
     ShareGrant.createIndexes(),
   ]);
+}
+
+async function start(env, deps = {}) {
+  const app = createApp(env, deps);
+  await prepareDatabase(env);
   return app.listen(env.PORT || 3001);
 }
 
@@ -224,4 +228,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, start };
+module.exports = { createApp, prepareDatabase, start };
