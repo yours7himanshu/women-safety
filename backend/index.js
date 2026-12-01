@@ -6,6 +6,7 @@ const { createTokenCodec, refreshLifetime } = require('./src/config/tokenGenerat
 const { createSessionService, Session } = require('./dist/sessions/session');
 const { parseCryptoConfig } = require('./dist/security/crypto');
 const { createAuthMiddleware } = require('./dist/security/authMiddleware');
+const { createAssistantRoutes } = require('./dist/ai/assistantRoutes');
 const { createAppLogger } = require('./dist/observability/logger');
 const { createMockSmsProvider, createSmtpEmailProvider } = require('./dist/outbox/notificationProvider');
 const { Contact, ContactInvitation } = require('./dist/contacts/contactModels');
@@ -118,6 +119,8 @@ function createApp(env, deps = {}) {
     return requireBrowserCsrf(req, res, next);
   });
 
+  app.use('/api/v1/assistant', requireBrowserCsrf);
+
   app.use(express.json({
     limit: '8kb',
     verify: (req, _res, buf) => {
@@ -182,6 +185,13 @@ function createApp(env, deps = {}) {
     authenticated: auth.authenticated,
     optionalAuthenticated: auth.optionalAuthenticated,
   }));
+  try {
+    app.use('/api/v1/assistant', createAssistantRoutes({ env, authenticated: auth.authenticated, logger }));
+  } catch {
+    logger.error('Assistant configuration unavailable.');
+    app.post('/api/v1/assistant/query', auth.authenticated, (req, res) =>
+      res.status(503).json({ error: { message: 'The guide is temporarily unavailable.' } }));
+  }
   app.use(notFoundMiddleware);
   app.use(createErrorHandler(logger));
   return app;

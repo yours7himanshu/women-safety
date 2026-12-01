@@ -7,11 +7,12 @@
     "start": "node index.js",
     "worker": "node dist/worker/deliveryWorker.js",
     "dev": "npm run build && node --watch index.js",
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-ai-knowledge.cjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "npm run build && node --test test/*.test.cjs",
-    "load-test": "npm run build && node scripts/load-test.mjs"
+    "load-test": "npm run build && node scripts/load-test.mjs",
+    "eval:assistant": "npm run build && node dist/ai/evals/runEvals.js"
   },
   "author": "Himanshu Dinkar",
   "license": "ISC",
@@ -27,7 +28,8 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.0.3",
     "nodemailer": "^10.6.2",
-    "pino": "^10.4.0"
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
