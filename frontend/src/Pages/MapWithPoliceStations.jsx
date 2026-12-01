@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
+import { useEffect, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import axios from 'axios';
+import { request } from '../api';
+
+import { stationPopup } from "./stationPopup";
 
 const MapWithPoliceStations = ({ lat, lng }) => {
   const [map, setMap] = useState(null);
@@ -35,10 +38,11 @@ const MapWithPoliceStations = ({ lat, lng }) => {
       const url = 'https://overpass-api.de/api/interpreter';
 
       try {
-        const response = await axios.post(url, query, {
+        const response = await request(url, {
+          method: "POST", body: query,
           headers: { 'Content-Type': 'text/plain' }
         });
-        const policeStations = response.data.elements;
+        const policeStations = response.elements;
         setStations(policeStations);
 
         if (map) {
@@ -56,7 +60,7 @@ const MapWithPoliceStations = ({ lat, lng }) => {
 
               L.marker([station.lat, station.lon])
                 .addTo(map)
-                .bindPopup(`<b>${name}</b>`)
+                .bindPopup(stationPopup(name, document))
                 .openPopup();
             }
           });
@@ -64,8 +68,8 @@ const MapWithPoliceStations = ({ lat, lng }) => {
           // Center map on the provided coordinates
           map.setView([lat, lng], 13);
         }
-      } catch (error) {
-        console.error("Error fetching nearby police stations from OSM", error);
+      } catch {
+        setStations([]);
       }
     };
 
@@ -173,7 +177,7 @@ const MapWithPoliceStations = ({ lat, lng }) => {
                     
                     <div className="flex space-x-2">
                       <a
-                        href={`tel:100`}
+                        href={`tel:112`}
                         className="bg-red-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors duration-300 flex items-center"
                       >
                         <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -205,3 +209,8 @@ const MapWithPoliceStations = ({ lat, lng }) => {
 };
 
 export default MapWithPoliceStations;
+
+MapWithPoliceStations.propTypes = {
+  lat: PropTypes.number.isRequired,
+  lng: PropTypes.number.isRequired,
+};

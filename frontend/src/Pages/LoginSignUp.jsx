@@ -1,32 +1,26 @@
 import { Link } from "react-router-dom";
-import axios from 'axios'
+import { request, serializeSessionChange } from '../api';
 import { useState } from "react";
 import { ToastContainer, toast } from 'react-toastify';
 
 function LoginSignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
   const [loading,setLoading]=useState(false);
 
-  async function handleLogin(e) {
-    e.preventDefault();
+  async function handleLogin(event) {
+    event.preventDefault();
     setLoading(true);
-    const response = await axios.post(`${backendUrl}/api/v1/u/login`, { email, password });
-    
-    console.log(response.data);
-    const data = response.data;
-    if (data.accessToken) {
-      localStorage.setItem("accessToken", data.accessToken);
-      localStorage.setItem("isLogin", true);
-      localStorage.setItem("username", data.username);
-      localStorage.setItem("user", (data._id));
+    try {
+      await serializeSessionChange(() => request('/api/v1/u/login', {
+        method: 'POST', body: { email, password },
+      }));
+      window.location.assign('/');
+    } catch (error) {
+      toast.error(error.status === 401 ? 'Email or password is incorrect.' :
+        error.status === 429 ? 'Too many attempts. Try again later.' : 'Could not sign in. Try again.');
+    } finally {
       setLoading(false);
-      window.location.href = "/shop";
-    } else {
-      toast.error(data.error.message || "Login Failed",{
-        position:"top-center",
-      });
     }
   }
 
@@ -46,7 +40,7 @@ function LoginSignUp() {
 
         {/* Login Form */}
         <div className="bg-white/80 mt-16 backdrop-blur-lg rounded-2xl shadow-2xl border border-pink-100 p-8">
-          <form className="space-y-6" onSubmit={handleLogin}>
+          <form className="space-y-6" method="post" onSubmit={handleLogin}>
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-pink-800 mb-2">
                 Email Address
@@ -115,6 +109,7 @@ function LoginSignUp() {
 
             <button
               type="submit"
+              disabled={loading}
               className="group cursor-pointer relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-xl text-white bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl"
             >
               <span className="absolute left-0 inset-y-0 flex items-center pl-3">

@@ -1,33 +1,15 @@
-// Assuming the Offer model is located in '../models/offer.js'
-const Offer = require('../models/offer.js');
+const Joi = require('joi');
+const Offer = require('../models/offer');
 
-const offerController = async (req, res) => {
-  const { email } = req.body;
+const schema = Joi.object({ email: Joi.string().trim().lowercase().max(254).email({ tlds: false }).required() });
+
+module.exports = async (req, res, next) => {
+  const { error, value } = schema.validate(req.body);
+  if (error || !value) return res.status(422).json({ message: 'Enter a valid email address.' });
   try {
-    if (!email) {
-      return res.status(400).json({
-        success: false,
-        message: "Email is required"
-      });
-    }
-
-    if (Offer) {
-      await Offer.create({ email });
-      res.status(201).json({
-        success: true,
-        message: "Your email added successfully"
-      });
-    } else {
-      throw new Error('Offer model is not defined');
-    }
+    await Offer.create(value);
+    res.status(201).json({ message: 'Subscription received.' });
   } catch (error) {
-    console.error('Error in offerController:', error);
-    res.status(500).json({
-      success: false,
-      message: "An error occurred while adding the email",
-      error: error.message
-    });
+    next(error);
   }
 };
-
-module.exports = offerController;

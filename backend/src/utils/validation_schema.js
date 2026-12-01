@@ -1,17 +1,14 @@
 const Joi = require('joi');
 
-// Register validation schema
-const authSchemaRegister = Joi.object({
-  name: Joi.string().required(),
-  username: Joi.string().min(3).required(),
-  email: Joi.string().email({ tlds: { allow: false } }).lowercase().required(),
-  password: Joi.string().min(2).required()
+const email = Joi.string().trim().lowercase().email({ tlds: { allow: false } }).max(254).required();
+const deviceLabel = Joi.string().trim().min(1).max(80).default('Web browser');
+const loginPassword = Joi.string().max(72, 'utf8').required();
+
+exports.authSchemaRegister = Joi.object({
+  name: Joi.string().trim().min(1).max(100).required(),
+  username: Joi.string().trim().min(3).max(60).required(),
+  email,
+  password: loginPassword.min(10),
 });
 
-// Login validation schema
-const authSchemaLogin = Joi.object({
-  email: Joi.string().email({ tlds: { allow: false } }).lowercase().required(),
-  password: Joi.string().min(2).required()
-});
-
-module.exports = { authSchemaRegister, authSchemaLogin };
+exports.authSchemaLogin = Joi.object({ email, password: loginPassword, deviceLabel });

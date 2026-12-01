@@ -1,92 +1,27 @@
-const JWT = require('jsonwebtoken');
-const createError = require('http-errors');
-const invalidatedRefreshTokens = new Set();
+const jwt = require('jsonwebtoken');
 
-const getAccessSecret = () => process.env.ACCESS_TOKEN_SECRET || process.env.JWT_SECRET || 'women_safety_access_token_secret_default_key';
-const getRefreshSecret = () => process.env.REFRESH_TOKEN_SECRET || process.env.JWT_SECRET || 'women_safety_refresh_token_secret_default_key';
+const accessLifetime = 15 * 60;
+const refreshLifetime = 10 * 24 * 60 * 60;
 
-module.exports = {
-  // This function will generate a new access token and return it
-  signAccessToken: (userId) => {
-    return new Promise((resolve, reject) => {
-      const payload = {};
-      const secret = getAccessSecret();
-      const options = {
-        expiresIn: '1h',
-        audience: String(userId)
-      };
-      JWT.sign(payload, secret, options, (err, token) => {
-        if (err) {
-          console.error(err.message);
-          return reject(createError.InternalServerError());
-        }
-        resolve(token);
-      });
-    });
-  },
-
-  // This function will generate a new refresh token and return it
-  signRefreshToken: (userId) => {
-    return new Promise((resolve, reject) => {
-      const payload = {};
-      const secret = getRefreshSecret();
-      const options = {
-        expiresIn: '10d',
-        audience: String(userId)
-      };
-      JWT.sign(payload, secret, options, (err, token) => {
-        if (err) {
-          console.error(err.message);
-          return reject(createError.InternalServerError());
-        }
-        resolve(token);
-      });
-    });
-  },
-
-  // This function will verify the access token and return the payload if it is valid
-  verifyAccessToken: (req, res, next) => {
-    let token = null;
-
-    if (req.headers && req.headers['authorization']) {
-      const authHeader = req.headers['authorization'];
-      if (authHeader.startsWith('Bearer ')) {
-        token = authHeader.split(' ')[1];
-      } else {
-        token = authHeader;
-      }
-    } else if (req.cookies && req.cookies.access_token) {
-      token = req.cookies.access_token;
-    }
-
-    if (!token) return next(createError.Unauthorized());
-
-    JWT.verify(token, getAccessSecret(), (err, payload) => {
-      if (err) {
-        const message = err.name === 'JsonWebTokenError' ? 'Unauthorized' : err.message;
-        return next(createError.Unauthorized(message));
-      }
-      req.payload = payload;
-      next();
-    });
-  },
-
-  // This function will verify the refresh token and return the payload if it is valid
-  verifyRefreshToken: (refreshToken) => {
-    return new Promise((resolve, reject) => {
-      if (invalidatedRefreshTokens.has(refreshToken)) {
-        return reject(createError.Unauthorized('Refresh token has been invalidated'));
-      }
-      JWT.verify(refreshToken, getRefreshSecret(), (err, payload) => {
-        if (err) return reject(createError.Unauthorized());
-        const userId = payload.aud;
-        resolve(userId);
-      });
-    });
-  },
-
-  // This function will invalidate a refresh token
-  invalidateRefreshToken: (refreshToken) => {
-    invalidatedRefreshTokens.add(refreshToken);
+function createTokenCodec(env) {
+  const access = env.ACCESS_TOKEN_SECRET?.trim();
+  const refresh = env.REFRESH_TOKEN_SECRET?.trim();
+  if (!access || !refresh || access === refresh || access.length < 32 || refresh.length < 32) {
+    throw new Error('Configure distinct ACCESS_TOKEN_SECRET and REFRESH_TOKEN_SECRET values of at least 32 characters.');
   }
-};
+
+  function codec(secret, audience, expiresIn) {
+    const issuer = 'protectherzone-api';
+    return {
+      sign: (claims) => jwt.sign(claims, secret, { algorithm: 'HS256', issuer, audience, expiresIn }),
+      verify: (token) => jwt.verify(token, secret, { algorithms: ['HS256'], issuer, audience }),
+    };
+  }
+
+  return {
+    access: codec(access, 'protectherzone-access', accessLifetime),
+    refresh: codec(refresh, 'protectherzone-refresh', refreshLifetime),
+  };
+}
+
+module.exports = { createTokenCodec, accessLifetime, refreshLifetime };

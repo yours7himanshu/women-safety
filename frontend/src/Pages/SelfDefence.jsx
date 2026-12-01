@@ -14,7 +14,7 @@ const SelfDefense = () => {
             Your Safety Matters: Learn Key Self-Defense Skills!!
           </h1>
           <p className="text-gray-600 text-center text-lg leading-relaxed">
-            In today's world, personal safety is more important than ever. Empowering yourself with self-defense knowledge is a crucial step in ensuring your own security. Our self-defense page offers practical tips and techniques designed to help you stay aware, trust your instincts, and respond effectively in challenging situations.
+            In today’s world, personal safety is more important than ever. Empowering yourself with self-defense knowledge is a crucial step in ensuring your own security. Our self-defense page offers practical tips and techniques designed to help you stay aware, trust your instincts, and respond effectively in challenging situations.
           </p>
           <div className="rounded-xl overflow-hidden shadow-lg">
             <img src={image1} alt="Self Defense" className="h-auto w-full object-cover" />

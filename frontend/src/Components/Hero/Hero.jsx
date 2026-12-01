@@ -27,11 +27,11 @@ const Hero = () => {
                   Empowering Women,
                 </span>
                 <br />
-                <span className="text-gray-800">Ensuring Safety</span>
+                <span className="text-gray-800">Safety resources</span>
               </h1>
               
               <p className="text-lg md:text-xl text-gray-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
-                Your comprehensive resource for safety, health, and empowerment. Join thousands of women creating a safer tomorrow together.
+                Find emergency dialling, location tools and safety information.
               </p>
             </div>
 
@@ -50,28 +50,14 @@ const Hero = () => {
               </a>
               
               <a 
-                href="#emergency"
+                href="tel:112"
                 className="bg-white hover:bg-gray-50 text-pink-600 font-bold py-4 px-8 rounded-full text-lg transition-all duration-300 border-2 border-pink-200 hover:border-pink-300 shadow-md hover:shadow-lg"
               >
                 Emergency Help
               </a>
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-3 gap-6 pt-8 border-t border-pink-100">
-              <div className="text-center">
-                <div className="text-2xl md:text-3xl font-bold text-pink-600">10K+</div>
-                <div className="text-sm text-gray-600">Women Protected</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl md:text-3xl font-bold text-pink-600">24/7</div>
-                <div className="text-sm text-gray-600">Support Available</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl md:text-3xl font-bold text-pink-600">99%</div>
-                <div className="text-sm text-gray-600">Response Rate</div>
-              </div>
-            </div>
+
           </div>
 
           {/* Image Content */}
