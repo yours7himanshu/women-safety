@@ -81,33 +81,27 @@ export default function RecipientAck() {
   }
 
   return (
-    <main className="mx-auto max-w-xl space-y-5 px-5 pb-12 pt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-        <p className="text-sm font-semibold text-amber-950">Rehearsal / Demo Mode</p>
-        <a className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-5 font-bold text-white" href="tel:112">
-          Call 112
-        </a>
-      </div>
+    <div className="page page-stack page-narrow">
 
-      <h1 className="text-3xl font-bold text-gray-900">Safety check-in response</h1>
+      <h1 className="text-3xl font-bold text-ink">Safety check-in response</h1>
 
-      {loading && <p role="status">Loading check-in details…</p>}
+      {loading && <p className="loading-state" role="status">Loading check-in details…</p>}
 
       {view && (
-        <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <section className="space-y-4 panel">
           {view.contactRevoked ? (
-            <p className="text-gray-800">Access for {view.contactLabel} has been revoked or blocked.</p>
+            <p className="text-ink">Access for {view.contactLabel} has been revoked or blocked.</p>
           ) : view.cancelled ? (
-            <p className="font-medium text-amber-900">
+            <p className="font-medium text-warm-ink">
               {view.senderName} cancelled this check-in request. No response is needed.
             </p>
           ) : (
             <>
-              <p className="text-gray-800">
+              <p className="text-ink">
                 <strong>{view.senderName}</strong> sent a safety check-in request to you ({view.contactLabel}).
               </p>
               {view.alreadyAcknowledged ? (
-                <p className="font-medium text-green-800">
+                <p className="status-badge" data-state="Acknowledged">
                   Acknowledged at {new Date(view.acknowledgedAt).toLocaleString()}.
                 </p>
               ) : (
@@ -115,7 +109,7 @@ export default function RecipientAck() {
                   type="button"
                   disabled={submitting}
                   onClick={handleAcknowledge}
-                  className="min-h-12 rounded-lg bg-green-700 px-6 font-bold text-white hover:bg-green-800 disabled:opacity-50"
+                  className="action action-primary"
                 >
                   {submitting ? 'Confirming…' : 'Confirm I saw this check-in'}
                 </button>
@@ -124,43 +118,43 @@ export default function RecipientAck() {
           )}
 
           {share && (
-            <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm">
-              <h2 className="font-semibold text-blue-950">Expiring location share</h2>
-              <p className="text-xs text-blue-900">
+            <div className="space-y-2 rounded-lg border border-line bg-info p-4 text-sm">
+              <h2 className="font-semibold text-info-ink">Expiring location share</h2>
+              <p className="text-xs text-info-ink">
                 Expires at {new Date(share.expiresAt).toLocaleTimeString()}
               </p>
               {share.position ? (
                 <dl className="space-y-1">
                   <div>
-                    <dt className="text-xs text-blue-800">Coordinates</dt>
-                    <dd className="font-mono text-sm text-blue-950">
+                    <dt className="text-xs text-info-ink">Coordinates</dt>
+                    <dd className="font-mono text-sm text-info-ink">
                       {share.position.lat.toFixed(5)}, {share.position.lon.toFixed(5)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-blue-800">Accuracy</dt>
-                    <dd className="text-sm text-blue-950">About {Math.round(share.position.accuracy)} m</dd>
+                    <dt className="text-xs text-info-ink">Accuracy</dt>
+                    <dd className="text-sm text-info-ink">About {Math.round(share.position.accuracy)} m</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-blue-800">Captured at</dt>
-                    <dd className="text-sm text-blue-950">{new Date(share.position.capturedAt).toLocaleTimeString()}</dd>
+                    <dt className="text-xs text-info-ink">Captured at</dt>
+                    <dd className="text-sm text-info-ink">{new Date(share.position.capturedAt).toLocaleTimeString()}</dd>
                   </div>
                 </dl>
               ) : (
-                <p className="text-xs text-blue-900">No location fix has been uploaded yet.</p>
+                <p className="text-xs text-info-ink">No location fix has been uploaded yet.</p>
               )}
             </div>
           )}
 
-          {shareStatus && <p className="text-sm text-gray-700">{shareStatus}</p>}
+          {shareStatus && <p className="text-sm text-muted">{shareStatus}</p>}
 
           {!view.contactRevoked && (
-            <div className="border-t border-gray-200 pt-3">
+            <div className="border-t border-line pt-3">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={handleOptOut}
-                className="min-h-10 rounded border border-red-700 px-4 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-50"
+                className="action action-secondary"
               >
                 Opt out and block future alerts
               </button>
@@ -174,12 +168,12 @@ export default function RecipientAck() {
           role="status"
           aria-live="polite"
           className={`rounded-lg border px-4 py-3 text-sm ${
-            errorMessage ? 'border-red-300 bg-red-50 text-red-900' : 'border-green-300 bg-green-50 text-green-900'
+            errorMessage ? 'border-line bg-alert-surface text-alert-ink' : 'border-line bg-positive text-positive-ink'
           }`}
         >
           {errorMessage || statusMessage}
         </div>
       )}
-    </main>
+    </div>
   );
 }

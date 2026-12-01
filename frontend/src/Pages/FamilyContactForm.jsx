@@ -9,9 +9,9 @@ import {
 } from '../api';
 
 const STATUS_BADGES = {
-  verified: { text: 'Verified — eligible for alerts', classes: 'bg-green-100 text-green-900 border-green-300' },
-  pending: { text: 'Pending — awaiting 24h invitation acceptance', classes: 'bg-amber-100 text-amber-900 border-amber-300' },
-  blocked: { text: 'Blocked — opted out; future alerts & invites blocked', classes: 'bg-red-100 text-red-900 border-red-300' },
+  verified: { text: 'Verified — eligible for alerts', classes: 'bg-positive text-positive-ink border-line' },
+  pending: { text: 'Pending — awaiting 24h invitation acceptance', classes: 'bg-warm text-warm-ink border-line' },
+  blocked: { text: 'Blocked — opted out; future alerts & invites blocked', classes: 'bg-alert-surface text-alert-ink border-line' },
 };
 
 export default function FamilyContactForm() {
@@ -45,7 +45,10 @@ export default function FamilyContactForm() {
         await refreshContacts(controller.signal);
       })
       .catch(() => {
-        if (mounted) setErrorMessage('Could not load trusted contacts. Reload to try again.');
+        if (mounted) {
+          setSessionState((current) => current === 'loading' ? 'unavailable' : current);
+          setErrorMessage('Could not load trusted contacts. Reload to try again.');
+        }
       });
 
     return () => {
@@ -107,133 +110,121 @@ export default function FamilyContactForm() {
   const verifiedContacts = contacts.filter((c) => c.status === 'verified');
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 pb-12 pt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-        <p className="text-sm font-semibold text-amber-950">Rehearsal / Demo Mode</p>
-        <a
-          className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-5 font-bold text-white"
-          href="tel:112"
-        >
-          Call 112
-        </a>
-      </div>
+    <div className="page page-stack">
 
-      <header className="space-y-2">
-        <h1 className="text-3xl font-bold text-gray-900">Trusted contacts</h1>
-        <p className="text-gray-700">
+      <div className="page-intro">
+        <h1 className="text-3xl font-bold text-ink">Trusted contacts</h1>
+        <p className="text-muted">
           Add trusted people with neutral labels. Single-use invitations expire after 24 hours, and only verified contacts can receive check-in alerts.
         </p>
-      </header>
+      </div>
 
-      {sessionState === 'loading' && <p role="status">Checking account session…</p>}
+      {sessionState === 'loading' && <p className="loading-state" role="status">Checking account session…</p>}
 
       {sessionState === 'signed_out' && (
-        <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <p className="text-gray-800">Sign in to invite, verify, block, or revoke your trusted contacts.</p>
+        <section className="space-y-3 panel">
+          <p className="text-ink">Sign in to invite, verify, block, or revoke your trusted contacts.</p>
           <div className="flex flex-wrap gap-3">
-            <Link className="inline-flex min-h-11 items-center rounded-lg bg-pink-600 px-5 font-semibold text-white" to="/login">
+            <Link className="action action-primary" to="/login">
               Sign in
             </Link>
-            <a className="inline-flex min-h-11 items-center rounded-lg border border-red-700 px-5 font-semibold text-red-800" href="tel:112">
+            <a className="action action-secondary" href="tel:112">
               Call 112 in an emergency
             </a>
           </div>
         </section>
       )}
 
+      <p id="contacts-status" role="status" className={errorMessage ? "inline-error" : statusMessage ? "inline-note" : "sr-only"}>{errorMessage || statusMessage}</p>
+
       {sessionState === 'signed_in' && (
-        <>
-          <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-semibold text-gray-900">Invite a trusted contact</h2>
+        <div className="split-layout">
+          <form method="post" onSubmit={handleSubmit} className="space-y-4 panel">
+            <h2 className="text-xl font-semibold text-ink">Invite a trusted contact</h2>
 
             <div>
-              <label htmlFor="contact-label" className="mb-1 block text-sm font-medium text-gray-800">
+              <label htmlFor="contact-label" className="mb-1 block text-sm font-medium text-ink">
                 Neutral label
               </label>
               <input
                 id="contact-label"
+                aria-describedby="contact-label-help contacts-status"
                 type="text"
                 required
                 maxLength={80}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. Roommate, Sister, Family contact"
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
+                className="w-full rounded-lg border border-line px-3 py-2 text-ink"
               />
+              <p id="contact-label-help" className="field-help">Use a label that is meaningful to you without including private details.</p>
             </div>
 
             <div>
-              <label htmlFor="contact-channel" className="mb-1 block text-sm font-medium text-gray-800">
+              <label htmlFor="contact-channel" className="mb-1 block text-sm font-medium text-ink">
                 Channel
               </label>
               <select
                 id="contact-channel"
+                aria-describedby="contact-channel-help contacts-status"
                 value={channel}
                 onChange={(e) => setChannel(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
+                className="w-full rounded-lg border border-line px-3 py-2 text-ink"
               >
                 <option value="sms">Simulated India SMS</option>
                 <option value="email">Email (Sandbox SMTP)</option>
               </select>
+              <p id="contact-channel-help" className="field-help">Choose simulated SMS or sandbox email.</p>
             </div>
 
             <div>
-              <label htmlFor="contact-address" className="mb-1 block text-sm font-medium text-gray-800">
+              <label htmlFor="contact-address" className="mb-1 block text-sm font-medium text-ink">
                 {channel === 'sms' ? 'Mobile number' : 'Email address'}
               </label>
               <input
                 id="contact-address"
+                aria-describedby="contact-address-help contacts-status"
                 type={channel === 'sms' ? 'tel' : 'email'}
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder={channel === 'sms' ? '+919876543210' : 'Enter contact email address'}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
+                className="w-full rounded-lg border border-line px-3 py-2 text-ink"
               />
+              <p id="contact-address-help" className="field-help">Enter the recipient’s number or email for the selected channel.</p>
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-11 rounded-lg bg-pink-600 px-5 py-2 font-semibold text-white hover:bg-pink-700 disabled:opacity-60"
+              className="action action-primary"
             >
               {submitting ? 'Sending invitation…' : 'Send 24h invitation'}
             </button>
           </form>
 
-          {(statusMessage || errorMessage) && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={`rounded-lg border px-4 py-3 text-sm ${
-                errorMessage ? 'border-red-300 bg-red-50 text-red-900' : 'border-green-300 bg-green-50 text-green-900'
-              }`}
-            >
-              {errorMessage || statusMessage}
-            </div>
-          )}
 
-          <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+          <section className="space-y-3 panel">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-semibold text-gray-900">Your contacts</h2>
-              <Link className="text-sm font-medium text-pink-700 underline" to="/invite">
+              <h2 className="text-xl font-semibold text-ink">Your contacts</h2>
+              <Link className="text-sm font-medium text-brand underline" to="/invite">
                 Have an invite token? Respond here
               </Link>
             </div>
 
             {contacts.length === 0 ? (
-              <p className="text-sm text-gray-600">No trusted contacts added yet.</p>
+              <p className="empty-state">No trusted contacts added yet.</p>
             ) : (
               <ul className="space-y-3">
                 {contacts.map((contact) => {
                   const badge = STATUS_BADGES[contact.status] || STATUS_BADGES.pending;
                   const isBusy = busyId === contact.id;
                   return (
-                    <li key={contact.id} className="rounded-lg border border-gray-200 p-4">
+                    <li key={contact.id} className="rounded-lg border border-line p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
-                          <p className="font-semibold text-gray-900">{contact.label}</p>
-                          <p className="text-sm text-gray-600">
+                          <p className="font-semibold text-ink">{contact.label}</p>
+                          <p className="text-sm text-muted">
                             {contact.channel.toUpperCase()} · {contact.maskedAddress}
                           </p>
                           <span className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${badge.classes}`}>
@@ -247,7 +238,7 @@ export default function FamilyContactForm() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleBlock(contact)}
-                              className="min-h-10 rounded border border-amber-700 px-3 text-sm font-medium text-amber-900 hover:bg-amber-50 disabled:opacity-50"
+                              className="min-h-11 rounded border border-amber-700 px-3 text-sm font-medium text-warm-ink hover:bg-warm disabled:opacity-50"
                             >
                               Block
                             </button>
@@ -256,7 +247,7 @@ export default function FamilyContactForm() {
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleRevoke(contact)}
-                            className="min-h-10 rounded border border-red-700 px-3 text-sm font-medium text-red-800 hover:bg-red-50 disabled:opacity-50"
+                            className="action action-secondary"
                           >
                             Revoke
                           </button>
@@ -269,18 +260,18 @@ export default function FamilyContactForm() {
             )}
           </section>
 
-          <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-6">
-            <h2 className="text-lg font-semibold text-blue-950">Exact recipients for your next alert</h2>
+          <section className="space-y-3 rounded-xl border border-line bg-info p-6">
+            <h2 className="text-lg font-semibold text-info-ink">Exact recipients for your next alert</h2>
             {verifiedContacts.length === 0 ? (
-              <p className="text-sm text-blue-900">
+              <p className="text-sm text-info-ink">
                 No verified contacts yet. Pending and blocked contacts are never included when sending an alert.
               </p>
             ) : (
               <>
-                <p className="text-sm text-blue-900">
+                <p className="text-sm text-info-ink">
                   Only the verified contacts below can receive a check-in alert. Pending and blocked contacts are excluded automatically:
                 </p>
-                <ul className="list-disc space-y-1 pl-5 text-sm font-medium text-blue-950">
+                <ul className="list-disc space-y-1 pl-5 text-sm font-medium text-info-ink">
                   {verifiedContacts.map((c) => (
                     <li key={c.id}>
                       {c.label} ({c.channel.toUpperCase()} · {c.maskedAddress})
@@ -291,13 +282,13 @@ export default function FamilyContactForm() {
             )}
             <Link
               to="/emergency"
-              className="inline-flex min-h-11 items-center rounded-lg bg-pink-700 px-5 font-semibold text-white"
+              className="action action-primary"
             >
               Open safety alert screen
             </Link>
           </section>
-        </>
+        </div>
       )}
-    </main>
+    </div>
   );
 }

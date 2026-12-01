@@ -1,24 +1,17 @@
-function Contact() {
+import { Link } from 'react-router-dom';
+
+export default function Contact() {
   return (
-    <div className="min-h-screen bg-gray-100 pt-20">
-      <div className="container mx-auto px-4 py-12">
-        <div className="max-w-2xl mx-auto">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-gray-800 mb-4">Contact Us</h1>
-            <p className="text-gray-600">We’d love to hear from you! Contact options and we’ll respond as soon as possible.</p>
-          </div>
-
-          {/* Contact Form Card */}
-          <div className="bg-white rounded-lg shadow-md p-8">
-            <p>Online messages are unavailable. For an emergency in India, <a className="underline" href="tel:112">call 112</a>.</p>
-          </div>
-
-
+    <div className="page page-narrow page-stack">
+      <div className="page-intro"><h1>Contact options</h1><p>Online messages to ProtectHerZone are currently unavailable.</p></div>
+      <section className="panel space-y-3" aria-labelledby="contact-help-heading">
+        <h2 id="contact-help-heading" className="text-xl">Find public support</h2>
+        <p className="text-muted">Use the guide for helplines and resources. For an emergency in India, call 112.</p>
+        <div className="flex flex-wrap gap-3">
+          <a className="action action-urgent" href="tel:112">Call 112</a>
+          <Link className="action action-secondary" to="/safety-guide">Safety &amp; Rights Guide</Link>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
-
-export default Contact;

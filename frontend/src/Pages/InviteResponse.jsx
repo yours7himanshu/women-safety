@@ -18,9 +18,9 @@ export default function InviteResponse() {
     setLoading(true);
     setError('');
     inspectInvitation(paramToken, controller.signal)
-      .then((data) => setDetails(data))
-      .catch(() => setError('Could not check invitation status.'))
-      .finally(() => setLoading(false));
+      .then((data) => { if (!controller.signal.aborted) setDetails(data); })
+      .catch(() => { if (!controller.signal.aborted) setError('Could not check invitation status.'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [paramToken]);
 
@@ -53,39 +53,33 @@ export default function InviteResponse() {
   }
 
   return (
-    <main className="mx-auto max-w-xl space-y-5 px-5 pb-12 pt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-        <p className="text-sm font-semibold text-amber-950">Rehearsal / Demo Mode</p>
-        <a className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-5 font-bold text-white" href="tel:112">
-          Call 112
-        </a>
-      </div>
+    <div className="page page-stack page-narrow">
 
-      <h1 className="text-3xl font-bold text-gray-900">Trusted contact invitation</h1>
-      <p className="text-gray-700">
+      <h1 className="text-3xl font-bold text-ink">Trusted contact invitation</h1>
+      <p className="text-muted">
         Nothing is confirmed automatically when opening this link. Choose explicitly whether to verify or block future invitations.
       </p>
 
-      {loading && <p role="status">Checking invitation…</p>}
+      {loading && <p className="loading-state" role="status">Checking invitation…</p>}
 
       {!paramToken && (
         <div>
-          <label htmlFor="invite-token" className="mb-1 block text-sm font-medium text-gray-800">
+          <label htmlFor="invite-token" className="mb-1 block text-sm font-medium text-ink">
             Invitation token
           </label>
           <input
-            id="invite-token"
+            id="invite-token" aria-describedby="invite-token-help invite-feedback"
             type="text"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             placeholder="Paste invitation token"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900"
           />
+          <p id="invite-token-help" className="field-help">Use the single-use token from your invitation.</p>
         </div>
       )}
 
       {details && !details.valid && (
-        <div role="status" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <div role="status" className="rounded-lg border border-line bg-alert-surface px-4 py-3 text-sm text-alert-ink">
           {details.expired
             ? 'This invitation has expired (24-hour limit).'
             : details.used
@@ -95,9 +89,9 @@ export default function InviteResponse() {
       )}
 
       {details?.valid && (
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
-          <p className="font-medium text-gray-900">Contact label: {details.contactLabel}</p>
-          <p className="text-sm text-gray-600">
+        <div className="panel">
+          <p className="font-medium text-ink">Contact label: {details.contactLabel}</p>
+          <p className="text-sm text-muted">
             Channel: {details.channel?.toUpperCase()} · Expires at {new Date(details.expiresAt).toLocaleString()}
           </p>
         </div>
@@ -107,34 +101,26 @@ export default function InviteResponse() {
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            disabled={submitting || !token.trim()}
+            disabled={loading || submitting || !token.trim()}
             onClick={handleAccept}
-            className="min-h-11 rounded-lg bg-green-700 px-5 font-semibold text-white hover:bg-green-800 disabled:opacity-50"
+            className="action action-primary"
           >
             Accept and verify contact
           </button>
           <button
             type="button"
-            disabled={submitting || !token.trim()}
+            disabled={loading || submitting || !token.trim()}
             onClick={handleBlock}
-            className="min-h-11 rounded-lg border border-red-700 px-5 font-semibold text-red-800 hover:bg-red-50 disabled:opacity-50"
+            className="action action-secondary"
           >
             Decline and block future invitations
           </button>
         </div>
       )}
 
-      {(result || error) && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            error ? 'border-red-300 bg-red-50 text-red-900' : 'border-green-300 bg-green-50 text-green-900'
-          }`}
-        >
-          {error || result}
-        </div>
-      )}
-    </main>
+      <p id="invite-feedback" role="status" className={error ? 'inline-error' : result ? 'inline-note' : 'sr-only'}>
+        {error || result}
+      </p>
+    </div>
   );
 }
