@@ -4,7 +4,7 @@
 Read `docs/PROJECT_TRANSFORMATION_PLAN.md`, `docs/SECURITY_AUDIT.md`, and `docs/TECHNICAL_AUDIT.md` before planning edits. Treat them as the authoritative specification.
 
 ## Architecture invariants
-- Canonical backend: Node.js + Express + MongoDB (persistent connection pool). Retire the Hono Cloudflare Worker adapter (`backend/worker.js`, `backend/mongoose-edge.cjs`) so only one backend runtime exists.
+- Canonical backend: Express + MongoDB, with one application and a shared database startup path. Node and Docker run `backend/index.js`. Cloudflare Workers use the official `cloudflare:node` adapter in `backend/src/cloudflareEntry.ts` with a Durable Object for pool reuse. Use the official `wrangler` CLI. See [Cloudflare deployment](backend/CLOUDFLARE_DEPLOY.md).
 - Write all new backend domain modules (`sessions`, `contacts`, `incidents`, `outbox`, `shares`, `journeys`) in TypeScript with strict schema validation.
 - Keep React + Vite + Tailwind on the frontend. Add a single shared API client module; do not mix ad-hoc `fetch` and `axios` calls.
 - Never claim police/authority dispatch or live response. Always keep a 1-tap `112` dial action reachable before login. Keep a visible "Rehearsal / Demo Mode" banner.
