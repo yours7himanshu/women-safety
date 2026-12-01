@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'protectherzone-shell-v1';
+const SHELL_CACHE = 'protectherzone-shell-v2';
 const STATIC_ASSETS = ['/offline-112.html', '/manifest.webmanifest', '/icon.svg', '/'];
 
 self.addEventListener('install', (event) => {

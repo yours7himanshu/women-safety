@@ -1,72 +1,23 @@
-import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 
-const ServiceCard = ({ title, description, icon }) => {
+const tools = [
+  ['/emergency', 'SOS check-in', 'Rehearse a check-in with verified contacts.'],
+  ['/journeys', 'Timed journeys', 'Set a deadline and choose trusted recipients.'],
+  ['/safety-guide', 'Safety & Rights Guide', 'Read sourced information about public resources for India.'],
+  ['/userLocation', 'Your location', 'Take a location reading on this device.'],
+  ['/policeStation', 'Police station directory', 'Look up nearby stations listed in public map data.'],
+  ['/selfDefence', 'Self-defence resources', 'Browse written and illustrated material.'],
+];
+
+export default function Services() {
   return (
-    <div className="bg-white rounded-lg shadow-lg p-6 flex flex-col items-center text-center transform hover:scale-105 transition-transform duration-300">
-      <div className="text-5xl text-indigo-600 mb-4">{icon}</div>
-      <h3 className="text-xl font-bold mb-2 text-gray-800">{title}</h3>
-      <p className="text-gray-600">{description}</p>
-    </div>
-  );
-};
-
-function Services() {
-  const servicesData = [
-    {
-      title: 'Emergency Assistance',
-      description: 'Instant help and location sharing with trusted contacts during emergencies.',
-      icon: '🚨',
-    },
-    {
-      title: 'Self-Defense Training',
-      description: 'Comprehensive guides and resources for learning essential self-defense techniques.',
-      icon: '🥋',
-    },
-    {
-      title: 'Mental Health Support',
-      description: 'Access to professional counselors and resources for mental well-being.',
-      icon: '🧠',
-    },
-    {
-      title: 'Legal Aid & Rights',
-      description: 'Information and assistance regarding legal rights and aid for women.',
-      icon: '⚖️',
-    },
-    {
-      title: 'Health & Wellness',
-      description: 'Resources and articles on physical health, nutrition, and overall well-being.',
-      icon: '🍎',
-    },
-    {
-      title: 'Community Support',
-      description: 'Connect with a supportive community, share experiences, and find solidarity.',
-      icon: '🤝',
-    },
-  ];
-
-  return (
-    <div className="min-h-screen pt-30 bg-gray-100 py-12 px-4">
-      <div className="container mx-auto">
-        <h1 className="text-4xl font-bold text-center text-gray-800 mb-10">Our Services</h1>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {servicesData.map((service, index) => (
-            <ServiceCard
-              key={index}
-              title={service.title}
-              description={service.description}
-              icon={service.icon}
-            />
-          ))}
-        </div>
-      </div>
+    <div className="page page-stack">
+      <div className="page-intro"><h1>Safety tools</h1><p>Choose a ProtectHerZone tool or public resource.</p></div>
+      <ul className="resource-grid">
+        {tools.map(([path, title, description]) => (
+          <li key={path}><Link to={path} className="panel resource-tile"><h2>{title}</h2><p>{description}</p></Link></li>
+        ))}
+      </ul>
     </div>
   );
 }
-
-export default Services;
-
-ServiceCard.propTypes = {
-  title: PropTypes.string.isRequired,
-  description: PropTypes.string.isRequired,
-  icon: PropTypes.node.isRequired,
-};

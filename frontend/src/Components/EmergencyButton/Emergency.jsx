@@ -13,20 +13,12 @@ import {
   revokeShare,
   updateSharePosition,
 } from '../../api';
+import { useAdaptiveUi } from '../../context/useAdaptiveUi';
 import { toPositionPayload, useSafeGeolocation } from '../../utils/geolocation';
 
 const MAX_POLL_CYCLES = 60;
 const POLL_INTERVAL_MS = 3000;
 const TERMINAL_STATES = new Set(['Acknowledged', 'Failed', 'Cancelled']);
-
-const STATE_STYLES = {
-  Queued: 'bg-gray-100 text-gray-800 border-gray-300',
-  Sent: 'bg-blue-100 text-blue-900 border-blue-300',
-  Delivered: 'bg-indigo-100 text-indigo-900 border-indigo-300',
-  Acknowledged: 'bg-green-100 text-green-900 border-green-300',
-  Failed: 'bg-red-100 text-red-900 border-red-300',
-  Cancelled: 'bg-amber-100 text-amber-900 border-amber-300',
-};
 
 function isIncidentSettled(incident) {
   if (!incident?.recipients?.length) return false;
@@ -38,6 +30,7 @@ function isIncidentSettled(incident) {
 }
 
 export default function Emergency() {
+  const { offline, setIncidentFocus } = useAdaptiveUi();
   const [sessionState, setSessionState] = useState('loading');
   const [contacts, setContacts] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -46,7 +39,11 @@ export default function Emergency() {
   const [activeShares, setActiveShares] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [sharingBusy, setSharingBusy] = useState(false);
+  const [sharesReady, setSharesReady] = useState(false);
+  const [composeAnother, setComposeAnother] = useState(false);
   const [pollingStopped, setPollingStopped] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [statusNote, setStatusNote] = useState('');
 
@@ -65,6 +62,19 @@ export default function Emergency() {
   }, []);
 
   const geo = useSafeGeolocation(pushPositionToShares);
+  const focusMode = activeIncident?.status === 'active';
+  const focusHeading = useRef(null);
+  const composeHeading = useRef(null);
+
+  useEffect(() => {
+    setIncidentFocus(focusMode);
+    if (focusMode) focusHeading.current?.focus();
+    return () => setIncidentFocus(false);
+  }, [focusMode, setIncidentFocus]);
+
+  useEffect(() => {
+    if (composeAnother) composeHeading.current?.focus();
+  }, [composeAnother]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -90,11 +100,17 @@ export default function Emergency() {
         if (latestActive) {
           setActiveIncident(latestActive);
           const sharesRes = await listIncidentShares(latestActive.incidentId, controller.signal);
-          if (mounted) setActiveShares(sharesRes?.shares || []);
+          if (mounted) {
+            setActiveShares(sharesRes?.shares || []);
+            setSharesReady(true);
+          }
         }
       })
       .catch(() => {
-        if (mounted) setErrorMessage('Could not load contacts or safety status.');
+        if (mounted) {
+          setSessionState((state) => state === 'loading' ? 'unavailable' : state);
+          setErrorMessage('Could not load contacts or safety status.');
+        }
       });
 
     return () => {
@@ -108,7 +124,7 @@ export default function Emergency() {
       clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
     }
-    if (!activeIncident?.incidentId || isIncidentSettled(activeIncident)) {
+    if (offline || !activeIncident?.incidentId || isIncidentSettled(activeIncident)) {
       return undefined;
     }
     if (pollCountRef.current >= MAX_POLL_CYCLES) {
@@ -138,7 +154,7 @@ export default function Emergency() {
         pollTimerRef.current = null;
       }
     };
-  }, [activeIncident]);
+  }, [activeIncident, offline]);
 
   function toggleRecipient(contactId) {
     setSelectedIds((prev) =>
@@ -172,32 +188,13 @@ export default function Emergency() {
         idempotencyKey: idempotencyKeyRef.current,
       });
       setActiveIncident(incident);
+      setComposeAnother(false);
+      focusHeading.current?.focus();
       idempotencyKeyRef.current = generateIdempotencyKey();
 
-      if (shareLocation) {
-        const position = toPositionPayload(geo.fix);
-        const createdShares = await Promise.all(
-          selectedIds.map((contactId) =>
-            createShareGrant(incident.incidentId, {
-              contactId,
-              ttlMinutes: 15,
-              precision: 'exact',
-              ...(position ? { position } : {}),
-            }),
-          ),
-        );
-        setActiveShares(createdShares);
-        if (!geo.gpsDenied) {
-          geo.startWatching();
-        }
-        setStatusNote(
-          position
-            ? 'Alert queued with an optional 15-minute expiring location share.'
-            : 'Alert queued without a GPS fix. You can add a fix or stop sharing anytime.',
-        );
-      } else {
-        setStatusNote('Alert queued for delivery to your selected verified contacts.');
-      }
+      setSharesReady(true);
+      setStatusNote('Alert queued for delivery to your selected verified contacts.');
+      if (shareLocation) await startShares(incident, selectedIds);
     } catch (error) {
       setErrorMessage(error.serverMessage || 'Could not queue the alert. Call 112 if this is an emergency.');
     } finally {
@@ -224,23 +221,81 @@ export default function Emergency() {
     }
   }
 
+  async function startShares(incident, contactIds) {
+    setSharingBusy(true);
+    try {
+      const position = toPositionPayload(geo.fix);
+      const results = await Promise.allSettled([...new Set(contactIds)].map((contactId) =>
+        createShareGrant(incident.incidentId, { contactId, ttlMinutes: 15, precision: 'exact', ...(position ? { position } : {}) }),
+      ));
+      let shares = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      const needsReconciliation = shares.length < results.length;
+      if (needsReconciliation) {
+        try {
+          const result = await listIncidentShares(incident.incidentId);
+          shares = result.shares || [];
+        } catch {
+          setSharesReady(false);
+        }
+      }
+      activeSharesRef.current = shares;
+      setActiveShares(shares);
+      if (shares.length && !geo.gpsDenied) geo.startWatching();
+      if (needsReconciliation) {
+        setErrorMessage('Some location requests were interrupted. Refresh status to verify which links are active.');
+      } else {
+        setStatusNote(position ? 'Location sharing enabled for these recipients.' :
+          'Location sharing enabled. A location reading has not been uploaded yet.');
+      }
+    } finally {
+      setSharingBusy(false);
+    }
+  }
+
   async function handleStopShares() {
+    setSharingBusy(true);
+    setErrorMessage('');
+    setStatusNote('');
     geo.stopAll();
-    setShareLocation(false);
-    const currentShares = [...activeShares];
-    setActiveShares([]);
-    await Promise.allSettled(currentShares.map((s) => revokeShare(s.shareId)));
-    setStatusNote('Location sharing stopped immediately for all recipients.');
+    try {
+      const currentShares = activeSharesRef.current;
+      const results = await Promise.allSettled(currentShares.map((share) => revokeShare(share.shareId)));
+      const unconfirmed = currentShares.filter((_, index) => results[index].status === 'rejected');
+      activeSharesRef.current = unconfirmed;
+      setActiveShares(unconfirmed);
+      if (unconfirmed.length) {
+        setErrorMessage('Location updates paused on this device. Some link revocations could not be confirmed. Try again while online.');
+      } else {
+        setStatusNote('Location sharing stopped for all recipients.');
+      }
+    } finally {
+      setSharingBusy(false);
+    }
+  }
+
+  function changeActiveSharing(checked) {
+    if (!checked) return handleStopShares();
+    setErrorMessage('');
+    setStatusNote('');
+    return startShares(activeIncident, activeIncident.recipients.map((recipient) => recipient.contactId));
   }
 
   async function handleManualRefresh() {
     if (!activeIncident?.incidentId) return;
+    setRefreshing(true);
     setErrorMessage('');
     try {
       const updated = await getIncident(activeIncident.incidentId);
       setActiveIncident(updated);
+      if (updated.status === 'active') {
+        const { shares } = await listIncidentShares(updated.incidentId);
+        setActiveShares(shares || []);
+        setSharesReady(true);
+      }
     } catch {
-      setErrorMessage('Could not refresh delivery status.');
+      setErrorMessage('Could not refresh delivery status or location links.');
+    } finally {
+      setRefreshing(false);
     }
   }
 
@@ -248,274 +303,142 @@ export default function Emergency() {
   const excludedCount = contacts.length - verifiedContacts.length;
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 pb-12 pt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-        <div>
-          <p className="text-sm font-bold text-amber-950">Rehearsal / Demo Mode</p>
-          <p className="text-xs text-amber-900">
-            Notifies only your verified contacts. Does not contact police or public emergency services.
-          </p>
+    <div className="page page-stack">
+      <div className="page-intro">
+        <h1 ref={focusHeading} tabIndex={-1}>{focusMode ? 'Active Check-In Focus' : 'SOS check-in'}</h1>
+        <p>Rehearsal alerts go to verified contacts you choose. For immediate emergency help in India, dial 112.</p>
+        <div className="flex flex-wrap gap-2">
+          <a className="action action-urgent" href="tel:112">Call 112</a>
+          {focusMode && <button type="button" className="action action-warn" aria-describedby="cancel-help"
+            disabled={offline || cancelling || submitting || sharingBusy || refreshing} onClick={handleCancelIncident}>
+            {cancelling ? 'Cancelling…' : 'Cancel alert'}
+          </button>}
         </div>
-        <a
-          className="inline-flex min-h-12 items-center rounded-lg bg-red-700 px-6 font-bold text-white"
-          href="tel:112"
-        >
-          Call 112
-        </a>
+        {focusMode && <p id="cancel-help" className="field-help">
+          Cancelling stops unsent alerts and queues a correction for recipients already notified.
+        </p>}
       </div>
 
-      <header className="space-y-2">
-        <h1 className="text-3xl font-bold text-gray-900">Safety check-in alert</h1>
-        <p className="text-gray-700">
-          For immediate public emergency assistance in India, call <strong>112</strong> directly using your phone dialler above.
-        </p>
-      </header>
-
-      {sessionState === 'loading' && <p role="status">Loading your session and contacts…</p>}
-
+      <p id="check-in-feedback" role="status" aria-live="polite"
+        className={errorMessage ? 'inline-error' : statusNote ? 'inline-note' : 'sr-only'}>{errorMessage || statusNote}</p>
+      {sessionState === 'loading' && <p className="loading-state" role="status">Loading your session and contacts…</p>}
       {sessionState === 'signed_out' && (
-        <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900">Sign in to alert verified contacts</h2>
-          <p className="text-sm text-gray-700">
-            You can always dial 112 without signing in. Sign in to send and track personal check-in alerts with your verified contacts.
-          </p>
-          <Link
-            className="inline-flex min-h-11 items-center rounded-lg bg-pink-600 px-5 font-semibold text-white"
-            to="/login"
-          >
-            Sign in
-          </Link>
+        <section className="panel space-y-3">
+          <h2 className="text-xl">Sign in to alert verified contacts</h2>
+          <Link className="action action-primary" to="/login">Sign in</Link>
         </section>
       )}
 
-      {sessionState === 'signed_in' && (
-        <>
-          <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-semibold text-gray-900">1. Verified recipients</h2>
-              <div className="flex flex-wrap gap-3 text-sm font-medium">
-                <Link className="text-pink-700 underline" to="/journeys">
-                  Timed journey check-in
-                </Link>
-                <Link className="text-pink-700 underline" to="/familyDetails">
-                  Manage trusted contacts
-                </Link>
-              </div>
-            </div>
-
+      {sessionState === 'signed_in' && (!focusMode || composeAnother) && (
+        <div className="split-layout">
+          <section className="panel space-y-4" aria-labelledby="recipients-heading">
+            <h2 id="recipients-heading" ref={composeHeading} tabIndex={-1} className="text-xl">Verified recipients</h2>
             {verifiedContacts.length === 0 ? (
-              <p className="text-sm text-gray-700">
-                You have no verified contacts yet. Add a trusted contact and have them accept their 24-hour invitation first.
-              </p>
+              <p className="empty-state">No verified contacts. Add a trusted person and have them accept the invitation first.</p>
             ) : (
               <fieldset className="space-y-2">
-                <legend className="text-sm text-gray-700">
-                  Exact people who will be notified (pending and blocked contacts are excluded):
-                </legend>
+                <legend id="recipient-help" className="field-help mb-2">Only selected, verified contacts receive the rehearsal alert.</legend>
                 {verifiedContacts.map((contact) => {
-                  const checkboxId = `recipient-${contact.id}`;
+                  const checkboxId = 'recipient-' + contact.id;
                   return (
-                    <label
-                      key={contact.id}
-                      htmlFor={checkboxId}
-                      className="flex items-center gap-3 rounded-lg border border-gray-200 p-3 cursor-pointer"
-                    >
-                      <input
-                        id={checkboxId}
-                        type="checkbox"
-                        checked={selectedIds.includes(contact.id)}
-                        onChange={() => toggleRecipient(contact.id)}
-                        className="h-4 w-4"
-                      />
-                      <span className="text-sm font-medium text-gray-900">
-                        {contact.label} ({contact.channel.toUpperCase()} · {contact.maskedAddress})
-                      </span>
+                    <label key={contact.id} htmlFor={checkboxId} className="check-option">
+                      <input id={checkboxId} type="checkbox" checked={selectedIds.includes(contact.id)}
+                        aria-describedby="recipient-help check-in-feedback" onChange={() => toggleRecipient(contact.id)} />
+                      <span>{contact.label} ({contact.channel.toUpperCase()} · {contact.maskedAddress})</span>
                     </label>
                   );
                 })}
               </fieldset>
             )}
-
-            {excludedCount > 0 && (
-              <p className="text-xs text-gray-600">
-                {excludedCount} pending or blocked contact{excludedCount === 1 ? '' : 's'} excluded automatically.
-              </p>
-            )}
-
-            <div className="space-y-3 border-t border-gray-200 pt-4">
-              <h2 className="text-xl font-semibold text-gray-900">2. Optional 15-minute location share</h2>
-              <label htmlFor="toggle-location-share" className="flex items-center gap-3 cursor-pointer">
-                <input
-                  id="toggle-location-share"
-                  type="checkbox"
-                  checked={shareLocation}
-                  onChange={(e) => handleToggleLocationShare(e.target.checked)}
-                  className="h-4 w-4"
-                />
-                <span className="text-sm font-medium text-gray-900">
-                  Include optional latest-only location link (expires in 15 minutes; never included in notification previews)
-                </span>
-              </label>
-
-              {shareLocation && (
-                <div className="space-y-2 rounded-lg bg-gray-50 p-4 text-sm">
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={geo.captureOnce}
-                      disabled={geo.pending}
-                      className="min-h-10 rounded bg-blue-700 px-4 font-medium text-white disabled:opacity-50"
-                    >
-                      Refresh GPS fix
-                    </button>
-                    {geo.watching && (
-                      <button
-                        type="button"
-                        onClick={geo.stopAll}
-                        className="min-h-10 rounded border border-gray-400 px-4 font-medium text-gray-800"
-                      >
-                        Pause GPS watch
-                      </button>
-                    )}
-                  </div>
-                  {geo.status && <p role="status" className="text-gray-800">{geo.status}</p>}
-                  {geo.summary && (
-                    <dl className="grid grid-cols-1 gap-1 sm:grid-cols-3">
-                      <div>
-                        <dt className="text-xs text-gray-600">Coordinates</dt>
-                        <dd className="font-mono text-xs text-gray-900">{geo.summary.coordsText}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-gray-600">Accuracy</dt>
-                        <dd className="text-xs text-gray-900">{geo.summary.accuracyText}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-gray-600">Captured at</dt>
-                        <dd className="text-xs text-gray-900">{geo.summary.capturedAtText}</dd>
-                      </div>
-                    </dl>
-                  )}
-                  {geo.gpsDenied && (
-                    <p className="text-xs font-medium text-amber-900">
-                      GPS permission is denied. You can still send your alert without location or call 112.
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                disabled={submitting || selectedIds.length === 0}
-                onClick={handleSendAlert}
-                className="min-h-12 rounded-lg bg-pink-700 px-6 font-bold text-white hover:bg-pink-800 disabled:opacity-50"
-              >
-                {submitting ? 'Queuing alert…' : 'Send check-in alert'}
-              </button>
-              <a
-                href="tel:112"
-                className="inline-flex min-h-12 items-center rounded-lg border-2 border-red-700 px-5 font-bold text-red-800"
-              >
-                Call 112 instead
-              </a>
-            </div>
+            {excludedCount > 0 && <p className="field-help">{excludedCount} unverified or blocked contacts excluded.</p>}
+            <Link className="text-link" to="/familyDetails">Manage trusted contacts</Link>
           </section>
-
-          {(statusNote || errorMessage) && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={`rounded-lg border px-4 py-3 text-sm ${
-                errorMessage ? 'border-red-300 bg-red-50 text-red-900' : 'border-blue-300 bg-blue-50 text-blue-950'
-              }`}
-            >
-              {errorMessage || statusNote}
-            </div>
-          )}
-
-          {activeIncident && (
-            <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-semibold text-gray-900">Active check-in status</h2>
-                  <p className="text-xs text-gray-600">
-                    Incident ID: <span className="font-mono">{activeIncident.incidentId}</span> · Mode: Rehearsal
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={handleManualRefresh}
-                    className="min-h-10 rounded border border-gray-300 px-3 text-sm font-medium text-gray-800"
-                  >
-                    Refresh status
-                  </button>
-                  {activeIncident.status === 'active' && (
-                    <button
-                      type="button"
-                      disabled={cancelling}
-                      onClick={handleCancelIncident}
-                      className="min-h-10 rounded bg-amber-700 px-4 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
-                    >
-                      {cancelling ? 'Cancelling…' : 'Cancel alert'}
-                    </button>
-                  )}
-                </div>
+          <section className="panel space-y-4" aria-labelledby="prepare-heading">
+            <h2 id="prepare-heading" className="text-xl">Prepare your check-in</h2>
+            <label htmlFor="toggle-location-share" className="check-option">
+              <input id="toggle-location-share" type="checkbox" checked={shareLocation}
+                aria-describedby="prepare-share-help check-in-feedback"
+                onChange={(event) => handleToggleLocationShare(event.target.checked)} />
+              <span>Include a location link</span>
+            </label>
+            <p id="prepare-share-help" className="field-help">A latest-only link expires in 15 minutes. Notification previews omit your coordinates.</p>
+            {shareLocation && (
+              <div className="inline-note space-y-2">
+                <button type="button" className="action action-secondary" onClick={geo.captureOnce} disabled={geo.pending}>Refresh GPS fix</button>
+                <p role="status">{geo.status || 'You can send the alert without a GPS fix.'}</p>
+                {geo.summary && <p>{geo.summary.coordsText} · {geo.summary.accuracyText} · {geo.summary.capturedAtText}</p>}
               </div>
+            )}
+            <button type="button" className="action action-primary w-full sm:w-auto"
+              disabled={offline || submitting || selectedIds.length === 0} onClick={handleSendAlert}>
+              {submitting ? 'Queuing alert…' : 'Send check-in alert'}
+            </button>
+          </section>
+        </div>
+      )}
 
-              {activeShares.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm">
-                  <span>
-                    Location share active (expires {new Date(activeShares[0].expiresAt).toLocaleTimeString()}).
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleStopShares}
-                    className="min-h-9 rounded border border-red-700 bg-white px-3 text-xs font-semibold text-red-800"
-                  >
-                    Stop location sharing
-                  </button>
-                </div>
+      {activeIncident && (
+        <div className={'split-layout focus-layout' + (focusMode ? ' active-check-in' : '')}>
+          <section className="panel space-y-4" aria-labelledby="check-in-status-heading">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="check-in-status-heading" className="text-xl">{focusMode ? 'Recipient status' : 'Previous check-in status'}</h2>
+              <button type="button" className="action action-secondary" disabled={offline || refreshing || sharingBusy || cancelling}
+                onClick={handleManualRefresh}>{refreshing ? "Refreshing…" : "Refresh status"}</button>
+            </div>
+            {pollingStopped && <p className="inline-note">Automatic updates have paused. Use Refresh status for the latest result.</p>}
+            <ul aria-live="polite" aria-atomic="false" className="space-y-2">
+              {activeIncident.recipients.map((recipient) => (
+                <li key={recipient.deliveryId} className="rounded-lg border border-line p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="font-semibold">{recipient.contactLabel} ({recipient.channel.toUpperCase()})</p>
+                    <span className="status-badge" data-state={recipient.state}>{recipient.state}</span>
+                  </div>
+                  {recipient.reasonCode && <p className="field-help">Code: {recipient.reasonCode}</p>}
+                  {recipient.correctionState && <p className="field-help">Cancellation correction: {recipient.correctionState}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+          {focusMode && (
+            <section className="panel space-y-4" aria-labelledby="active-controls">
+              <h2 id="active-controls" className="text-xl">Check-in controls</h2>
+              <label htmlFor="active-location-share" className="check-option">
+                <input id="active-location-share" type="checkbox" checked={activeShares.length > 0}
+                  disabled={offline || submitting || sharingBusy || cancelling || refreshing || composeAnother || !sharesReady}
+                  aria-describedby="active-share-help check-in-feedback"
+                  onChange={(event) => changeActiveSharing(event.target.checked)} />
+                <span>{sharingBusy ? 'Updating location sharing…' : 'Share location with recipients'}</span>
+              </label>
+              <p id="active-share-help" className="field-help">
+                {sharesReady ? 'Each link expires after 15 minutes. Turning this off stops updates and requests revocation.' : 'Active location links could not yet be confirmed.'}
+              </p>
+              {activeShares.length > 0 && <ul className="text-sm space-y-1" aria-label="Active location links">
+                {activeShares.map((share) => (
+                  <li key={share.shareId}>{share.contactLabel} · Expires {new Date(share.expiresAt).toLocaleTimeString()}</li>
+                ))}
+              </ul>}
+              {activeShares.length > 0 && !geo.watching && (
+                <button type="button" className="action action-secondary" disabled={offline || sharingBusy}
+                  onClick={geo.startWatching}>Resume location updates on this device</button>
+              )}
+              {geo.watching && (
+                <button type="button" className="action action-secondary" onClick={geo.stopAll}>Pause GPS updates on this device</button>
+              )}
+              {geo.status && <p className="field-help" role="status">{geo.status}</p>}
+              {sharesReady && activeShares.length === 0 && (
+                <button type="button" className="action action-secondary" aria-expanded={composeAnother}
+                  disabled={offline || submitting || sharingBusy || cancelling || refreshing}
+                  onClick={() => {
+                    setShareLocation(false);
+                    setComposeAnother((shown) => !shown);
+                    if (composeAnother) focusHeading.current?.focus();
+                  }}>{composeAnother ? 'Close new check-in' : 'Prepare another check-in'}</button>
               )}
 
-              {pollingStopped && (
-                <p className="text-xs text-gray-600">
-                  Automatic polling paused after reaching the safety limit. Use Refresh status for latest updates.
-                </p>
-              )}
-
-              <ul aria-live="polite" aria-atomic="false" className="space-y-2">
-                {activeIncident.recipients.map((recipient) => {
-                  const badgeStyle = STATE_STYLES[recipient.state] || STATE_STYLES.Queued;
-                  return (
-                    <li key={recipient.deliveryId} className="rounded-lg border border-gray-200 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            {recipient.contactLabel} ({recipient.channel.toUpperCase()})
-                          </p>
-                          {recipient.reasonCode && (
-                            <p className="text-xs text-gray-600">Code: {recipient.reasonCode}</p>
-                          )}
-                          {recipient.correctionState && (
-                            <p className="text-xs text-amber-900">
-                              Cancellation correction: {recipient.correctionState}
-                            </p>
-                          )}
-                        </div>
-                        <span className={`rounded border px-2.5 py-1 text-xs font-semibold ${badgeStyle}`}>
-                          {recipient.state}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
             </section>
           )}
-        </>
+        </div>
       )}
-    </main>
+    </div>
   );
 }

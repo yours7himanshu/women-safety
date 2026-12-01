@@ -3,14 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#db2777" />
+    <meta name="theme-color" content="#263f79" />
     <title>Offline Emergency Help — ProtectHerZone</title>
     <style>
-      body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px; background: #fff1f2; color: #111827; }
-      main { max-width: 480px; margin: 40px auto; background: #ffffff; border: 1px solid #fecdd3; border-radius: 16px; padding: 24px; }
+      body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px; background: #f6f7fa; color: #111827; }
+      main { max-width: 480px; margin: 40px auto; background: #ffffff; border: 1px solid #c0c9da; border-radius: 16px; padding: 24px; }
       .banner { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 600; color: #78350f; }
-      .dial { display: inline-block; margin-top: 16px; background: #b91c1c; color: #ffffff; text-decoration: none; font-weight: 700; padding: 14px 24px; border-radius: 10px; font-size: 18px; }
+      .dial { display: inline-block; margin-top: 16px; background: #9b2338; color: #ffffff; text-decoration: none; font-weight: 700; padding: 14px 24px; border-radius: 10px; font-size: 18px; }
       p { line-height: 1.5; }
+      :focus-visible { outline: 3px solid #3159ab; outline-offset: 3px; }
+      @media (prefers-color-scheme: dark) {
+        :focus-visible { outline-color: #c2d5ff; }
+        body { color-scheme: dark; background: #111826; color: #f1f4fa; }
+        main { background: #1a2537; border-color: #899cba; }
+        .banner { background: #3d2e23; border-color: #ffd797; color: #ffd797; }
+        .dial { background: #ffb4c0; color: #40091a; }
+      }
     </style>
   </head>
   <body>

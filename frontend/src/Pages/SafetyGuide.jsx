@@ -55,57 +55,67 @@ export default function SafetyGuide() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 pb-12 pt-24">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-950">
+    <div className="page page-stack">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-alert-surface p-4 text-alert-ink">
         <p className="font-semibold">Not for active emergencies</p>
-        <a href="tel:112" className="inline-flex min-h-11 items-center rounded-lg bg-red-700 px-4 font-bold text-white">Dial 112</a>
+        <a href="tel:112" className="action action-urgent">Dial 112</a>
       </div>
-      <div>
-        <h1 className="text-3xl font-bold text-gray-950">Safety &amp; Rights Guide</h1>
-        <p className="mt-2 text-gray-700">Find public resources for India. Leave out names, contact details and locations.</p>
-        <Link className="mt-2 inline-block text-sm font-semibold text-pink-800 underline" to="/emergency">Open the SOS screen</Link>
+      <div className="page-intro">
+        <h1 className="text-3xl font-bold text-ink">Safety &amp; Rights Guide</h1>
+        <p className="mt-2 text-muted">Find public resources for India. Leave out names, contact details and locations.</p>
+        <Link className="mt-2 inline-block text-sm font-semibold text-brand underline" to="/emergency">Open the SOS screen</Link>
       </div>
-      <div className="flex flex-wrap gap-2" aria-label="Example questions">
-        {starterQuestions.map((example) => (
-          <button type="button" key={example} disabled={pending} onClick={() => setQuestion(example)}
-            className="min-h-11 rounded-full border border-gray-300 px-4 text-sm font-semibold text-gray-800">
-            {example}
-          </button>
-        ))}
-      </div>
-      <form method="post" autoComplete="off" onSubmit={submit} className="space-y-3">
-        <label htmlFor="guide-question" className="block font-semibold">Your question</label>
-        <textarea id="guide-question" rows={3} required maxLength={800} value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          className="w-full rounded-xl border border-gray-400 px-3 py-2 focus:outline-2 focus:outline-pink-700" />
-        <button type="submit" disabled={pending || !question.trim()}
-          className="min-h-11 rounded-lg bg-pink-800 px-5 font-semibold text-white disabled:opacity-60">
-          {pending ? 'Checking sources…' : 'Ask the guide'}
-        </button>
-      </form>
-      {error && <p role="alert" className="text-red-900">{error}{' '}
-        {needsLogin && <Link to="/login" className="font-semibold underline">Sign in</Link>}
-      </p>}
-      <div aria-live="polite" aria-busy={pending}>
-        {answer && (
-          <section className="space-y-3 rounded-xl border border-gray-300 p-5" aria-label="Guide answer">
-            <p className="whitespace-pre-line">{answer.answer}</p>
-            {answer.citations.length > 0 && (
-              <>
-                <h2 className="font-semibold">Sources</h2>
-                <ul className="space-y-2">
-                  {answer.citations.map(({ title, source, verifiedDate }) => (
-                    <li key={source}>
-                      <a href={source} className="font-medium text-pink-800 underline">{title}</a>
-                      <span className="ml-2 text-sm text-gray-700">Verified <time dateTime={verifiedDate}>{verifiedDate}</time></span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+      <div className="split-layout">
+        <section className="panel space-y-4" aria-labelledby="guide-prompt">
+          <h2 id="guide-prompt" className="text-xl">Ask about public resources</h2>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Example questions">
+            {starterQuestions.map((example) => (
+              <button type="button" key={example} disabled={pending} onClick={() => setQuestion(example)}
+                className="action action-secondary text-sm">
+                {example}
+              </button>
+            ))}
+          </div>
+          <form method="post" autoComplete="off" onSubmit={submit} className="space-y-3">
+            <label htmlFor="guide-question" className="block font-semibold">Your question</label>
+            <textarea id="guide-question" aria-describedby="guide-help guide-error" rows={3} required maxLength={800} value={question}
+              onChange={(event) => setQuestion(event.target.value)} />
+            <p id="guide-help" className="field-help">Use up to 800 characters. Keep names, contact details and locations private.</p>
+            <button type="submit" disabled={pending || !question.trim()}
+              className="action action-primary">
+              {pending ? 'Checking sources…' : 'Ask the guide'}
+            </button>
+          </form>
+          <p id="guide-error" role="alert" className={error ? "inline-error" : "sr-only"}>{error}{' '}
+            {needsLogin && <Link to="/login" className="font-semibold underline">Sign in</Link>}
+          </p>
+        </section>
+        <section className="panel space-y-3" aria-labelledby="guide-answer-heading">
+          <h2 id="guide-answer-heading" className="text-xl">Answer and sources</h2>
+          <div aria-live="polite" aria-busy={pending}>
+            {pending && <p className="loading-state">Checking reviewed sources…</p>}
+            {!pending && !answer && <p className="empty-state">Ask a question to see an answer and its sources here.</p>}
+            {answer && (
+              <div className="space-y-3">
+                <p className="whitespace-pre-line">{answer.answer}</p>
+                {answer.citations.length > 0 && (
+                  <>
+                    <h3 className="font-semibold">Sources</h3>
+                    <ul className="space-y-2">
+                      {answer.citations.map(({ title, source, verifiedDate }) => (
+                        <li key={source}>
+                          <a href={source} className="font-medium text-brand underline">{title}</a>
+                          <span className="ml-2 text-sm text-muted">Verified <time dateTime={verifiedDate}>{verifiedDate}</time></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
             )}
-          </section>
-        )}
+          </div>
+        </section>
       </div>
-    </main>
+    </div>
   );
 }

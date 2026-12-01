@@ -1,14 +1,14 @@
-import UPI from "../Components/Assets/UPI.jpg";
+import AdaptiveMedia from '../Components/AdaptiveMedia';
+import UPI from '../Components/Assets/UPI.jpg';
 
-function Donation() {
+export default function Donation() {
   return (
-    <div className="min-h-screen w-screen flex flex-col gap-0 pt-16 justify-center items-center">
-      <h1 className="text-violet-700 text-4xl font-bold mb-8">SCAN HERE!!!</h1>
-      <div className="mt-5 flex justify-center items-center h-4/5 p-1 border-2 border-gray-200 rounded-lg w-1/4 shadow-xl">
-        <img src={UPI} alt="UPI QR Code" className="h-full w-full rounded-lg border border-gray-200 object-contain" />
-      </div>
+    <div className="page page-narrow page-stack">
+      <h1>Donation</h1>
+      <section className="panel space-y-3" aria-label="Donation QR code">
+        <p>View the UPI QR code if you choose to donate.</p>
+        <AdaptiveMedia source={UPI} description="UPI donation QR code" className="media-frame max-w-sm" />
+      </section>
     </div>
   );
 }
-
-export default Donation;
