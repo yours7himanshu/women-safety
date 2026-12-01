@@ -1,7 +1,7 @@
 
 import { Link } from 'react-router-dom';
 // Import images from Assets folder
-import LiveLocationImg from '../Assets/Live Location.jpg';
+import LiveLocationImg from '../Assets/Your Location.jpg';
 import PoliceStationImg from '../Assets/Police.jpg';
 import SelfDefenceImg from '../Assets/Self Defence.jpg';
 import EmergencyImg from '../Assets/Emergency.jpg';
@@ -28,8 +28,8 @@ const Features = () => {
   const featuresData = [
     {
       image: LiveLocationImg,
-      title: 'Live Location',
-      description: 'Share your live location with your trusted contacts for safety.',
+      title: 'Your Location',
+      description: 'View your current location on this device.',
       route: '/userLocation'
     },
     {
@@ -47,7 +47,7 @@ const Features = () => {
     {
       image: EmergencyImg,
       title: 'Emergency',
-      description: 'Quick access to emergency contacts and panic button features.',
+      description: 'Open the emergency dialler for India.',
       route: '/emergency'
     },
     {
@@ -59,13 +59,13 @@ const Features = () => {
     {
       image: ContactImg,
       title: 'Family Details',
-      description: 'Manage and share family contact information for emergencies.',
+      description: 'See the current availability of trusted contacts.',
       route: '/familyDetails'
     },
     {
       image: Alert ,
-      title: 'Alert System',
-      description: 'Send Alert to your emergency contacts and authorities.',
+      title: 'Location details',
+      description: 'Check your location or open the emergency dialler.',
       route: '/detailDisplay'
     },
     {

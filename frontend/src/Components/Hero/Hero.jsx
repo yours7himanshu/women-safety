@@ -50,7 +50,7 @@ const Hero = () => {
               </a>
               
               <a 
-                href="#emergency"
+                href="tel:112"
                 className="bg-white hover:bg-gray-50 text-pink-600 font-bold py-4 px-8 rounded-full text-lg transition-all duration-300 border-2 border-pink-200 hover:border-pink-300 shadow-md hover:shadow-lg"
               >
                 Emergency Help

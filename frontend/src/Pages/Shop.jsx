@@ -7,11 +7,8 @@ import 'react-toastify/dist/ReactToastify.css';
 import { useState } from "react";
 import Features from "../Components/Features/Features";
 import NewsLetter from "../Components/NewsLetter/NewsLetter";
-import { jwtDecode } from "jwt-decode";
-import { useNavigate } from "react-router-dom";
 
 function Shop() {
-  const navigate = useNavigate();
 
   const [toastShown, setToastShown] = useState(false);
   useEffect(() => {
@@ -26,33 +23,20 @@ function Shop() {
   }, [toastShown]);
 
   useEffect(() => {
-    const token = localStorage.getItem("accessToken");
-    if (token) {
-      try {
-        const user = jwtDecode(token);
-        if (!user) {
-          localStorage.removeItem("accessToken");
-          navigate("/login");
-        }
-      } catch (error) {
-        console.error("Error decoding token:", error);
-        localStorage.removeItem("accessToken");
-        navigate("/login");
-      }
-    } else {
-      navigate("/login");
-    }
-    
     AOS.init({
       once: true,
       disable: "phone",
       duration: 700,
       easing: "ease-out-cubic",
     });
-  }, [navigate]);
+  }, []);
 
   return (
     <div className="bg-gradient-to-br from-pink-50 to-rose-50">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 pb-4 pt-20">
+        <p className="text-sm font-semibold">Rehearsal / Demo Mode</p>
+        <a href="tel:112" className="inline-flex min-h-12 items-center rounded-lg bg-red-700 px-5 font-bold text-white">Call 112</a>
+      </div>
       <Hero />
       
       {/* Why Choose Us Section */}

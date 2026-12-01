@@ -3,6 +3,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import axios from 'axios';
 
+import { stationPopup } from "./stationPopup";
+
 const MapWithPoliceStations = ({ lat, lng }) => {
   const [map, setMap] = useState(null);
   const [stations, setStations] = useState([]);
@@ -56,7 +58,7 @@ const MapWithPoliceStations = ({ lat, lng }) => {
 
               L.marker([station.lat, station.lon])
                 .addTo(map)
-                .bindPopup(`<b>${name}</b>`)
+                .bindPopup(stationPopup(name, document))
                 .openPopup();
             }
           });
@@ -64,8 +66,8 @@ const MapWithPoliceStations = ({ lat, lng }) => {
           // Center map on the provided coordinates
           map.setView([lat, lng], 13);
         }
-      } catch (error) {
-        console.error("Error fetching nearby police stations from OSM", error);
+      } catch {
+        setStations([]);
       }
     };
 
@@ -173,7 +175,7 @@ const MapWithPoliceStations = ({ lat, lng }) => {
                     
                     <div className="flex space-x-2">
                       <a
-                        href={`tel:100`}
+                        href={`tel:112`}
                         className="bg-red-600 text-white px-3 py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors duration-300 flex items-center"
                       >
                         <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">

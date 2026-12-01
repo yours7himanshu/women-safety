@@ -1,18 +1,10 @@
-import React from 'react';
+import { Link } from 'react-router-dom';
 
-const Message = ({ name, message, time }) => {
+export default function Message() {
   return (
-    <div className="max-w-md mx-auto bg-white rounded-xl shadow-md overflow-hidden md:max-w-2xl my-4">
-      <div className="md:flex">
-        <div className="p-8">
-          <div className="uppercase tracking-wide text-sm text-indigo-500 font-semibold">Message Sent</div>
-          <p className="block mt-1 text-lg leading-tight font-medium text-black">To: {name}</p>
-          <p className="mt-2 text-gray-500">{message}</p>
-          <p className="mt-2 text-gray-400 text-xs">{time}</p>
-        </div>
-      </div>
-    </div>
+    <main className="mx-auto max-w-xl px-5 pb-12 pt-24">
+      <h1 className="mb-4 text-2xl font-bold">Emergency options</h1>
+      <Link className="underline" to="/emergency">Open emergency help</Link>
+    </main>
   );
-};
-
-export default Message;
+}
