@@ -4,6 +4,20 @@ const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const { createTokenCodec, refreshLifetime } = require('./src/config/tokenGenerator');
 const { createSessionService, Session } = require('./dist/sessions/session');
+const { parseCryptoConfig } = require('./dist/security/crypto');
+const { createAuthMiddleware } = require('./dist/security/authMiddleware');
+const { createMockSmsProvider, createSmtpEmailProvider } = require('./dist/outbox/notificationProvider');
+const { Contact, ContactInvitation } = require('./dist/contacts/contactModels');
+const { createContactService } = require('./dist/contacts/contactService');
+const { createContactRoutes } = require('./dist/contacts/contactRoutes');
+const { Incident } = require('./dist/incidents/incidentModels');
+const { Delivery, ProviderEvent } = require('./dist/outbox/deliveryModels');
+const { createIncidentService } = require('./dist/incidents/incidentService');
+const { createIncidentRoutes, createAckPageHandler } = require('./dist/incidents/incidentRoutes');
+const { ShareGrant } = require('./dist/shares/shareModels');
+const { createShareService } = require('./dist/shares/shareService');
+const { createShareRoutes } = require('./dist/shares/shareRoutes');
+const { resolveAppBaseUrl } = require('./dist/worker/deliveryWorker');
 const { notFoundMiddleware, defaultErrorHandler } = require('./src/middlewares/error');
 const db = require('./src/db/db');
 const User = require('./src/models/user');
@@ -11,8 +25,9 @@ const userRoutes = require('./src/routes/userRoutes');
 const offerRouter = require('./src/routes/offerRouter');
 const proxyRouter = require('./src/routes/proxyRoutes');
 
-function createApp(env) {
+function createApp(env, deps = {}) {
   const tokens = createTokenCodec(env);
+  const crypto = parseCryptoConfig(env);
   const origins = new Set((env.CORS_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean));
   if ([...origins].some((origin) => {
     try {
@@ -22,15 +37,39 @@ function createApp(env) {
       return true;
     }
   })) throw new Error('CORS_ORIGINS must contain exact HTTP origins.');
+  const appBaseUrl = resolveAppBaseUrl(env);
+
+  const providers = deps.providers || {
+    email: createSmtpEmailProvider(env),
+    sms: createMockSmsProvider(),
+  };
+  const sessions = createSessionService(tokens, refreshLifetime);
+  const auth = createAuthMiddleware(sessions);
+  const findSenderName = async (ownerId) => {
+    const user = await User.findById(ownerId);
+    return user?.name || 'ProtectHerZone user';
+  };
+
+  const contactService = createContactService({ crypto, providers, appBaseUrl });
+  const incidentService = createIncidentService({ crypto, findSenderName });
+  const shareService = createShareService({ crypto, nowProvider: deps.nowProvider });
 
   const app = express();
+  app.locals.providers = providers;
+  app.locals.services = { contactService, incidentService, shareService };
+
   const proxyHops = Number(env.TRUST_PROXY_HOPS || 0);
   if (!Number.isSafeInteger(proxyHops) || proxyHops < 0) throw new Error('Invalid TRUST_PROXY_HOPS.');
   app.set('trust proxy', proxyHops);
   app.use(helmet());
   app.use((req, res, next) => {
     res.set('Permissions-Policy', 'geolocation=(self)');
-    if (req.headers.origin && !origins.has(req.headers.origin)) {
+    const selfOrigin = req.get('host') ? `${req.protocol}://${req.get('host')}` : '';
+    const isSelfAckOrOptOut =
+      ['/api/v1/recipient/ack', '/api/v1/contacts/opt-out'].includes(req.path) &&
+      req.headers.origin &&
+      req.headers.origin === selfOrigin;
+    if (req.headers.origin && !origins.has(req.headers.origin) && !isSelfAckOrOptOut) {
       return res.status(403).json({ error: { message: 'Origin forbidden' } });
     }
     next();
@@ -38,18 +77,31 @@ function createApp(env) {
   app.use(cors({
     origin: (origin, done) => done(null, Boolean(origin && origins.has(origin))),
     credentials: true,
-    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-CSRF-Protection'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'X-CSRF-Protection', 'Idempotency-Key', 'X-Recipient-Token', 'Authorization'],
   }));
-  app.use(['/api/v1/u/login', '/api/v1/u/register', '/api/v1/u/logout', '/api/v1/u/refresh-token'], (req, res, next) => {
+
+  const requireBrowserCsrf = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
       (!origins.has(req.headers.origin) || req.get('X-CSRF-Protection') !== '1')) {
       return res.status(403).json({ error: { message: 'Request verification failed' } });
     }
     next();
+  };
+
+  app.use(['/api/v1/u/login', '/api/v1/u/register', '/api/v1/u/logout', '/api/v1/u/refresh-token'], requireBrowserCsrf);
+  app.use(['/api/v1/contacts', '/api/v1/incidents', '/api/v1/shares'], (req, res, next) => {
+    if (req.path === '/opt-out') return next();
+    return requireBrowserCsrf(req, res, next);
   });
-  app.use(express.json({ limit: '8kb' }));
+
+  app.use(express.json({
+    limit: '8kb',
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  }));
   app.use(cookieParser());
 
   app.get('/', (req, res) => res.json({ service: 'protectherzone-api' }));
@@ -62,18 +114,35 @@ function createApp(env) {
       res.status(503).json({ status: 'unavailable' });
     }
   });
-  app.use('/api/v1/u', userRoutes(createSessionService(tokens, refreshLifetime), env.NODE_ENV === 'production'));
+  app.get('/ack/:token', createAckPageHandler(incidentService));
+  app.use('/api/v1/u', userRoutes(sessions, env.NODE_ENV === 'production'));
   app.use('/api/v1/u', offerRouter);
   app.use('/api/v1/proxy', proxyRouter);
+  app.use('/api/v1', createContactRoutes({ service: contactService, authenticated: auth.authenticated }));
+  app.use('/api/v1', createIncidentRoutes({ service: incidentService, authenticated: auth.authenticated }));
+  app.use('/api/v1', createShareRoutes({
+    service: shareService,
+    authenticated: auth.authenticated,
+    optionalAuthenticated: auth.optionalAuthenticated,
+  }));
   app.use(notFoundMiddleware);
   app.use(defaultErrorHandler);
   return app;
 }
 
-async function start(env) {
-  const app = createApp(env);
+async function start(env, deps = {}) {
+  const app = createApp(env, deps);
   await db.connect(env.MONGO_URI);
-  await Promise.all([User.createIndexes(), Session.createIndexes()]);
+  await Promise.all([
+    User.createIndexes(),
+    Session.createIndexes(),
+    Contact.createIndexes(),
+    ContactInvitation.createIndexes(),
+    Incident.createIndexes(),
+    Delivery.createIndexes(),
+    ProviderEvent.createIndexes(),
+    ShareGrant.createIndexes(),
+  ]);
   return app.listen(env.PORT || 3001);
 }
 
