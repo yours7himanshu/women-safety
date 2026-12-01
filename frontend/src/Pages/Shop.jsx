@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Hero from "../Components/Hero/Hero";
 import AOS from "aos";
 import "aos/dist/aos.css";
@@ -34,7 +35,10 @@ function Shop() {
   return (
     <div className="bg-gradient-to-br from-pink-50 to-rose-50">
       <div className="flex flex-wrap items-center justify-between gap-4 px-5 pb-4 pt-20">
-        <p className="text-sm font-semibold">Rehearsal / Demo Mode</p>
+        <div>
+          <p className="text-sm font-semibold">Rehearsal / Demo Mode</p>
+          <Link to="/safety-guide" className="text-sm font-semibold text-pink-800 underline">Safety &amp; Rights Guide</Link>
+        </div>
         <a href="tel:112" className="inline-flex min-h-12 items-center rounded-lg bg-red-700 px-5 font-bold text-white">Call 112</a>
       </div>
       <Hero />

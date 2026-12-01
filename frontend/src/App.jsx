@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router-dom";
 import Navbar from "./Components/Navbar/Navbar";
 import ScrollToTop from "./Components/ScrollToTop/ScrollToTop";
@@ -25,6 +26,8 @@ import RecipientAck from "./Pages/RecipientAck";
 import JourneyCheckIn from "./Pages/JourneyCheckIn";
 
 
+
+const SafetyGuide = lazy(() => import("./Pages/SafetyGuide"));
 
 function App() {
   return (
@@ -56,6 +59,7 @@ function App() {
         <Route path="/invite" element = {<InviteResponse/>}/>
         <Route path="/invite/:token" element = {<InviteResponse/>}/>
         <Route path="/ack/:token" element = {<RecipientAck/>}/>
+        <Route path="/safety-guide" element={<Suspense fallback={<main className="px-5 pt-24"><a href="tel:112">Call 112</a></main>}><SafetyGuide /></Suspense>} />
         <Route path="/journeys" element = {<JourneyCheckIn/>}/>
 
 
