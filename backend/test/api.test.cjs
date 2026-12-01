@@ -13,8 +13,12 @@ const env = {
   NODE_ENV: 'production',
   PORT: 0,
   CORS_ORIGINS: origin,
+  APP_BASE_URL: origin,
   ACCESS_TOKEN_SECRET: randomBytes(32).toString('hex'),
   REFRESH_TOKEN_SECRET: randomBytes(32).toString('hex'),
+  DATA_ENCRYPTION_KEY: randomBytes(32).toString('hex'),
+  CONTACT_DIGEST_KEY: randomBytes(32).toString('hex'),
+  PROVIDER_WEBHOOK_SECRET: randomBytes(32).toString('hex'),
 };
 
 let mongo;
