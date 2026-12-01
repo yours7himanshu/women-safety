@@ -189,3 +189,7 @@ export function extendJourney(journeyId, extraMinutes = 15) {
 export function cancelJourney(journeyId) {
   return request(`/api/v1/journeys/${encodeURIComponent(journeyId)}/cancel`, { method: 'POST' });
 }
+
+export function querySafetyGuide(message, signal) {
+  return request('/api/v1/assistant/query', { method: 'POST', body: { message }, signal });
+}
