@@ -1,0 +1,18 @@
+{
+  "name": "ProtectHerZone",
+  "short_name": "ProtectHerZone",
+  "description": "Private safety check-ins and immediate 112 dialling (Rehearsal / Demo Mode)",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fff1f2",
+  "theme_color": "#db2777",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -71,9 +71,9 @@ const Features = () => {
     },
     {
       image: CommunityImg,
-      title: 'Community',
-      description: 'Connect with other women and join safety awareness events.',
-      route: '/community'
+      title: 'Journey Check-in',
+      description: 'Set a server check-in timer that alerts verified contacts if overdue.',
+      route: '/journeys'
     },
   ];
 

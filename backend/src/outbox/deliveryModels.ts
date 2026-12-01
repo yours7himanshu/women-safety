@@ -80,6 +80,7 @@ const deliverySchema = new Schema<DeliveryRecord>(
 );
 
 deliverySchema.index({ state: 1, nextAttemptAt: 1, leaseExpiresAt: 1 });
+deliverySchema.index({ state: 1, createdAt: 1 });
 deliverySchema.index({ incidentId: 1, contactId: 1, channel: 1, kind: 1 }, { unique: true });
 deliverySchema.index(
   { providerName: 1, providerMessageId: 1 },

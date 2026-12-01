@@ -88,3 +88,20 @@ test('production frontend build has no embedded email addresses', async () => {
     assert.equal(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(contents), false, 'Email address embedded in ' + path);
   }
 });
+
+test('PWA manifest, offline 112 fallback, and service worker exclude private APIs and offline replay', async () => {
+  const dist = new URL('../dist/', import.meta.url);
+  const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', dist), 'utf8'));
+  assert.equal(manifest.short_name, 'ProtectHerZone');
+  assert.equal(manifest.display, 'standalone');
+
+  const offlineHtml = await readFile(new URL('offline-112.html', dist), 'utf8');
+  assert.match(offlineHtml, /href="tel:112"/);
+  assert.match(offlineHtml, /never caches private contacts|silently replays/i);
+
+  const swSource = await readFile(new URL('sw.js', dist), 'utf8');
+  assert.match(swSource, /request\.method !== 'GET'/);
+  assert.match(swSource, /startsWith\('\/api\/'\)/);
+  assert.match(swSource, /offline-112\.html/);
+  assert.equal(/BackgroundSync|syncManager/i.test(swSource), false);
+});

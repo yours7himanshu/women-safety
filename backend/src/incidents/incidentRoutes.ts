@@ -8,8 +8,9 @@ type IncidentService = ReturnType<typeof createIncidentService>;
 export function createIncidentRoutes(options: {
   service: IncidentService;
   authenticated: RequestHandler;
+  incidentRateLimitMax?: number;
 }) {
-  const { service, authenticated } = options;
+  const { service, authenticated, incidentRateLimitMax = 60 } = options;
   const router = express.Router();
 
   router.use((_req, res, next) => {
@@ -18,7 +19,10 @@ export function createIncidentRoutes(options: {
     next();
   });
 
-  const incidentCreateLimit = createUserOrIpRateLimit(60, 'Too many alert requests. Try again shortly.');
+  const incidentCreateLimit = createUserOrIpRateLimit(
+    incidentRateLimitMax,
+    'Too many alert requests. Try again shortly.',
+  );
   const publicLimit = createUserOrIpRateLimit(120, 'Too many requests. Try again shortly.');
 
   router.get(

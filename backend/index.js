@@ -6,6 +6,7 @@ const { createTokenCodec, refreshLifetime } = require('./src/config/tokenGenerat
 const { createSessionService, Session } = require('./dist/sessions/session');
 const { parseCryptoConfig } = require('./dist/security/crypto');
 const { createAuthMiddleware } = require('./dist/security/authMiddleware');
+const { createAppLogger } = require('./dist/observability/logger');
 const { createMockSmsProvider, createSmtpEmailProvider } = require('./dist/outbox/notificationProvider');
 const { Contact, ContactInvitation } = require('./dist/contacts/contactModels');
 const { createContactService } = require('./dist/contacts/contactService');
@@ -14,11 +15,14 @@ const { Incident } = require('./dist/incidents/incidentModels');
 const { Delivery, ProviderEvent } = require('./dist/outbox/deliveryModels');
 const { createIncidentService } = require('./dist/incidents/incidentService');
 const { createIncidentRoutes, createAckPageHandler } = require('./dist/incidents/incidentRoutes');
+const { Journey } = require('./dist/journeys/journeyModels');
+const { createJourneyService } = require('./dist/journeys/journeyService');
+const { createJourneyRoutes } = require('./dist/journeys/journeyRoutes');
 const { ShareGrant } = require('./dist/shares/shareModels');
 const { createShareService } = require('./dist/shares/shareService');
 const { createShareRoutes } = require('./dist/shares/shareRoutes');
 const { resolveAppBaseUrl } = require('./dist/worker/deliveryWorker');
-const { notFoundMiddleware, defaultErrorHandler } = require('./src/middlewares/error');
+const { notFoundMiddleware, createErrorHandler } = require('./src/middlewares/error');
 const db = require('./src/db/db');
 const User = require('./src/models/user');
 const userRoutes = require('./src/routes/userRoutes');
@@ -38,6 +42,8 @@ function createApp(env, deps = {}) {
     }
   })) throw new Error('CORS_ORIGINS must contain exact HTTP origins.');
   const appBaseUrl = resolveAppBaseUrl(env);
+  const logger = deps.logger || createAppLogger({ level: env.LOG_LEVEL });
+  const nowProvider = deps.nowProvider || (() => new Date());
 
   const providers = deps.providers || {
     email: createSmtpEmailProvider(env),
@@ -52,16 +58,32 @@ function createApp(env, deps = {}) {
 
   const contactService = createContactService({ crypto, providers, appBaseUrl });
   const incidentService = createIncidentService({ crypto, findSenderName });
-  const shareService = createShareService({ crypto, nowProvider: deps.nowProvider });
+  const journeyService = createJourneyService({ nowProvider });
+  const shareService = createShareService({ crypto, nowProvider });
+  const incidentRateLimitMax = Number(env.INCIDENT_RATE_LIMIT_MAX || 60);
 
   const app = express();
   app.locals.providers = providers;
-  app.locals.services = { contactService, incidentService, shareService };
+  app.locals.logger = logger;
+  app.locals.services = { contactService, incidentService, journeyService, shareService };
 
   const proxyHops = Number(env.TRUST_PROXY_HOPS || 0);
   if (!Number.isSafeInteger(proxyHops) || proxyHops < 0) throw new Error('Invalid TRUST_PROXY_HOPS.');
   app.set('trust proxy', proxyHops);
   app.use(helmet());
+  app.use((req, res, next) => {
+    const startNs = process.hrtime.bigint();
+    res.on('finish', () => {
+      const durationMs = Number(process.hrtime.bigint() - startNs) / 1e6;
+      logger.info({
+        method: req.method,
+        path: req.path,
+        statusCode: res.statusCode,
+        durationMs: Math.round(durationMs * 100) / 100,
+      }, 'HTTP request completed');
+    });
+    next();
+  });
   app.use((req, res, next) => {
     res.set('Permissions-Policy', 'geolocation=(self)');
     const selfOrigin = req.get('host') ? `${req.protocol}://${req.get('host')}` : '';
@@ -91,7 +113,7 @@ function createApp(env, deps = {}) {
   };
 
   app.use(['/api/v1/u/login', '/api/v1/u/register', '/api/v1/u/logout', '/api/v1/u/refresh-token'], requireBrowserCsrf);
-  app.use(['/api/v1/contacts', '/api/v1/incidents', '/api/v1/shares'], (req, res, next) => {
+  app.use(['/api/v1/contacts', '/api/v1/incidents', '/api/v1/shares', '/api/v1/journeys'], (req, res, next) => {
     if (req.path === '/opt-out') return next();
     return requireBrowserCsrf(req, res, next);
   });
@@ -106,27 +128,62 @@ function createApp(env, deps = {}) {
 
   app.get('/', (req, res) => res.json({ service: 'protectherzone-api' }));
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
-  app.get('/ready', async (req, res) => {
+
+  const readinessHandler = async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
       await db.ping();
-      res.json({ status: 'ready' });
+      const now = nowProvider();
+      const [queuedCount, dueCount, quarantinedCount, oldestPending, activeJourneys, overdueJourneys] = await Promise.all([
+        Delivery.countDocuments({ state: 'Queued' }),
+        Delivery.countDocuments({ state: 'Queued', nextAttemptAt: { $lte: now } }),
+        Delivery.countDocuments({ state: 'Failed', quarantinedAt: { $ne: null } }),
+        Delivery.findOne({ state: 'Queued' }).sort({ createdAt: 1 }).select({ createdAt: 1 }).lean(),
+        Journey.countDocuments({ status: 'active' }),
+        Journey.countDocuments({ status: 'active', graceDeadlineAt: { $lte: now } }),
+      ]);
+      const oldestPendingAgeMs = oldestPending?.createdAt
+        ? Math.max(0, now.getTime() - new Date(oldestPending.createdAt).getTime())
+        : 0;
+      res.json({
+        status: 'ready',
+        database: 'connected',
+        outbox: {
+          queuedCount,
+          dueCount,
+          quarantinedCount,
+          oldestPendingAgeMs,
+        },
+        journeys: {
+          activeCount: activeJourneys,
+          overdueCount: overdueJourneys,
+        },
+      });
     } catch {
-      res.status(503).json({ status: 'unavailable' });
+      res.status(503).json({ status: 'unavailable', database: 'disconnected' });
     }
-  });
+  };
+  app.get('/ready', readinessHandler);
+  app.get('/health/ready', readinessHandler);
+
   app.get('/ack/:token', createAckPageHandler(incidentService));
   app.use('/api/v1/u', userRoutes(sessions, env.NODE_ENV === 'production'));
   app.use('/api/v1/u', offerRouter);
   app.use('/api/v1/proxy', proxyRouter);
   app.use('/api/v1', createContactRoutes({ service: contactService, authenticated: auth.authenticated }));
-  app.use('/api/v1', createIncidentRoutes({ service: incidentService, authenticated: auth.authenticated }));
+  app.use('/api/v1', createIncidentRoutes({
+    service: incidentService,
+    authenticated: auth.authenticated,
+    incidentRateLimitMax: Number.isSafeInteger(incidentRateLimitMax) && incidentRateLimitMax > 0 ? incidentRateLimitMax : 60,
+  }));
+  app.use('/api/v1', createJourneyRoutes({ service: journeyService, authenticated: auth.authenticated }));
   app.use('/api/v1', createShareRoutes({
     service: shareService,
     authenticated: auth.authenticated,
     optionalAuthenticated: auth.optionalAuthenticated,
   }));
   app.use(notFoundMiddleware);
-  app.use(defaultErrorHandler);
+  app.use(createErrorHandler(logger));
   return app;
 }
 
@@ -141,6 +198,7 @@ async function start(env, deps = {}) {
     Incident.createIndexes(),
     Delivery.createIndexes(),
     ProviderEvent.createIndexes(),
+    Journey.createIndexes(),
     ShareGrant.createIndexes(),
   ]);
   return app.listen(env.PORT || 3001);
@@ -149,7 +207,9 @@ async function start(env, deps = {}) {
 if (require.main === module) {
   require('dotenv').config();
   start(process.env).catch(() => {
-    console.error('API startup failed. Check required environment configuration, database connectivity and indexes.');
+    createAppLogger({ level: 'error' }).error(
+      'API startup failed. Check required environment configuration, database connectivity and indexes.',
+    );
     process.exit(1);
   });
 }

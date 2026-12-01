@@ -293,9 +293,14 @@ export default function Emergency() {
           <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xl font-semibold text-gray-900">1. Verified recipients</h2>
-              <Link className="text-sm font-medium text-pink-700 underline" to="/familyDetails">
-                Manage trusted contacts
-              </Link>
+              <div className="flex flex-wrap gap-3 text-sm font-medium">
+                <Link className="text-pink-700 underline" to="/journeys">
+                  Timed journey check-in
+                </Link>
+                <Link className="text-pink-700 underline" to="/familyDetails">
+                  Manage trusted contacts
+                </Link>
+              </div>
             </div>
 
             {verifiedContacts.length === 0 ? (

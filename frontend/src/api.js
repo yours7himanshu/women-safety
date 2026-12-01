@@ -2,6 +2,12 @@ const apiBase = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
 
 export async function request(path, { method = 'GET', body, signal, headers } = {}) {
   const external = path.startsWith('https://');
+  if (!external && !['GET', 'HEAD'].includes(method) && globalThis.navigator?.onLine === false) {
+    const offlineError = new Error('You appear to be offline. Alerts are not queued offline — call 112 directly.');
+    offlineError.status = 0;
+    offlineError.serverMessage = offlineError.message;
+    throw offlineError;
+  }
   const requestHeaders = new Headers(headers);
   if (!external && !['GET', 'HEAD'].includes(method)) requestHeaders.set('X-CSRF-Protection', '1');
   const json = body !== undefined && typeof body !== 'string';
@@ -156,4 +162,30 @@ export function readShare(shareId, recipientToken, signal) {
 
 export function revokeShare(shareId) {
   return request(`/api/v1/shares/${encodeURIComponent(shareId)}`, { method: 'DELETE' });
+}
+
+export function listJourneys(signal) {
+  return request('/api/v1/journeys', { signal });
+}
+
+export function createJourney({ label, contactIds, durationMinutes, gracePeriodSeconds }) {
+  return request('/api/v1/journeys', {
+    method: 'POST',
+    body: { label, contactIds, durationMinutes, gracePeriodSeconds },
+  });
+}
+
+export function checkInJourney(journeyId) {
+  return request(`/api/v1/journeys/${encodeURIComponent(journeyId)}/check-in`, { method: 'POST' });
+}
+
+export function extendJourney(journeyId, extraMinutes = 15) {
+  return request(`/api/v1/journeys/${encodeURIComponent(journeyId)}/extend`, {
+    method: 'POST',
+    body: { extraMinutes },
+  });
+}
+
+export function cancelJourney(journeyId) {
+  return request(`/api/v1/journeys/${encodeURIComponent(journeyId)}/cancel`, { method: 'POST' });
 }

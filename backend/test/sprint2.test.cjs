@@ -685,15 +685,16 @@ test('Track E: worker retries transient failures with backoff, quarantines exhau
     headers: { 'Idempotency-Key': 'lease-expiry-recovery-1' },
     body: {},
   })).json();
+  const leaseBase = new Date(Date.now() + 60_000);
   const crashedWorker = createTestWorker();
-  const leased1 = await crashedWorker.leaseNextDelivery(new Date('2026-12-01T11:00:00.000Z'));
-  const leased2 = await crashedWorker.leaseNextDelivery(new Date('2026-12-01T11:00:00.000Z'));
+  const leased1 = await crashedWorker.leaseNextDelivery(leaseBase);
+  const leased2 = await crashedWorker.leaseNextDelivery(leaseBase);
   assert.ok(leased1 && leased2);
   // Active leases block immediate re-lease
-  assert.equal(await crashedWorker.leaseNextDelivery(new Date('2026-12-01T11:00:00.200Z')), null);
+  assert.equal(await crashedWorker.leaseNextDelivery(new Date(leaseBase.getTime() + 200)), null);
   // Once lease expires (+500ms), recovery worker picks them up and completes delivery
   const recoveryWorker = createTestWorker();
-  const recoveredCount = await recoveryWorker.processDueDeliveries(5, new Date('2026-12-01T11:00:01.000Z'));
+  const recoveredCount = await recoveryWorker.processDueDeliveries(5, new Date(leaseBase.getTime() + 1000));
   assert.equal(recoveredCount, 2);
   const recoveredStatus = await (await call(`/api/v1/incidents/${leaseInc.incidentId}`, { cookies: owner.cookies })).json();
   assert.ok(recoveredStatus.recipients.every((r) => r.state === 'Sent'));
@@ -764,8 +765,10 @@ test('Track F: ShareGrant 15-minute expiry on read, Cache-Control no-store, zero
   await worker.processDueDeliveries(5);
 
   const dispatches = smsProvider.dispatches.slice(smsBefore);
-  const c1AckToken = extractTokenFromText(dispatches[0].text, 'ack');
-  const c2AckToken = extractTokenFromText(dispatches[1].text, 'ack');
+  const c1Dispatch = dispatches.find((d) => d.to === '+919800000201');
+  const c2Dispatch = dispatches.find((d) => d.to === '+919800000202');
+  const c1AckToken = extractTokenFromText(c1Dispatch.text, 'ack');
+  const c2AckToken = extractTokenFromText(c2Dispatch.text, 'ack');
   assert.ok(c1AckToken && c2AckToken);
 
   // Create share grant for Contact 1 with zero-valued coordinates (0, 0)
