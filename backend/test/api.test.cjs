@@ -173,3 +173,15 @@ test('auth mutation rate limiter rejects repeated attempts', async () => {
   for (let i = 0; i < 16; i += 1) response = await post('login', {});
   assert.equal(response.status, 429);
 });
+
+test('auth rate limiter isolates accounts behind a shared proxy IP', async () => {
+  let locked;
+  for (let i = 0; i < 16; i += 1) {
+    locked = await post('login', { email: 'proxy-target@example.test', password: 'wrong-password' });
+  }
+  assert.equal(locked.status, 429);
+
+  const credentials = await register('SharedProxyPeer');
+  const peerLogin = await login(credentials);
+  assert.equal(peerLogin.status, 200);
+});

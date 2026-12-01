@@ -29,6 +29,8 @@ npx wrangler secret put PROVIDER_WEBHOOK_SECRET
 
 Optional email delivery uses the existing `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_USER` and `SMTP_PASS` configuration. Set these through Worker secrets for staging with a sandbox mail server on a supported port such as 465 or 587. Workers block outbound SMTP port 25 by default. [Cloudflare TCP socket limits](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/#considerations)
 
+For the ProtectHerZone Vercel project, set the production build variable `VITE_API_BASE` to `/` and redeploy the frontend. Its `/api/*` rewrite forwards requests to the Worker under the frontend origin so the browser can send the existing `SameSite=Lax` session cookies. Keep the frontend origin in the Worker's `CORS_ORIGINS`.
+
 ## Local development and release
 
 Create an ignored `backend/.dev.vars` with synthetic rehearsal values matching the required settings, using a disposable MongoDB replica set. Start Wrangler and trigger a test cycle from a second terminal.

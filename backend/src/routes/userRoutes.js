@@ -1,6 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { rateLimit } = require('express-rate-limit');
+const { ipKeyGenerator, rateLimit } = require('express-rate-limit');
 const User = require('../models/user');
 const { Session } = require('../../dist/sessions/session');
 const { accessLifetime, refreshLifetime } = require('../config/tokenGenerator');
@@ -20,12 +20,25 @@ module.exports = function userRoutes(sessions, secure) {
     next();
   });
   const options = { httpOnly: true, secure, sameSite: 'lax', path: '/' };
-  const limiter = (limit) => rateLimit({
-    windowMs: 15 * 60 * 1000, limit, standardHeaders: 'draft-7', legacyHeaders: false,
+  const clientIpKey = (req) => ipKeyGenerator(req.ip || '127.0.0.1');
+  const emailKey = (req) => (req.body && typeof req.body === 'object' && typeof req.body.email === 'string'
+    ? req.body.email.trim().toLowerCase()
+    : '');
+  const accountKey = (req) => `${clientIpKey(req)}:${emailKey(req)}`;
+  const limiter = ({ limit, keyGenerator = clientIpKey, skipSuccessfulRequests = false }) => rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    keyGenerator,
+    skipSuccessfulRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
     message: { error: { message: 'Too many requests. Try again later.' } },
   });
-  const signInLimit = limiter(15);
-  const sessionLimit = limiter(120);
+  const registerAccountLimit = limiter({ limit: 15, keyGenerator: accountKey });
+  const registerIpLimit = limiter({ limit: 120 });
+  const loginAccountLimit = limiter({ limit: 15, keyGenerator: accountKey, skipSuccessfulRequests: true });
+  const loginIpLimit = limiter({ limit: 120 });
+  const sessionLimit = limiter({ limit: 300 });
 
   function setCookies(res, pair) {
     res.cookie('access_token', pair.access, { ...options, maxAge: accessLifetime * 1000 });
@@ -38,7 +51,7 @@ module.exports = function userRoutes(sessions, secure) {
     next();
   });
 
-  router.post('/register', signInLimit, wrap(async (req, res) => {
+  router.post('/register', registerAccountLimit, registerIpLimit, wrap(async (req, res) => {
     const { error, value } = authSchemaRegister.validate(req.body);
     if (error || !value) return res.status(422).json({ error: { message: 'Check the registration fields and use a password of at least 10 characters (up to 72 UTF-8 bytes).' } });
     try {
@@ -50,7 +63,7 @@ module.exports = function userRoutes(sessions, secure) {
     }
   }));
 
-  router.post('/login', signInLimit, wrap(async (req, res) => {
+  router.post('/login', loginAccountLimit, loginIpLimit, wrap(async (req, res) => {
     const { error, value } = authSchemaLogin.validate(req.body);
     if (error || !value) return unauthorized(res);
     const user = await User.findOne({ email: value.email }).select('+password');
