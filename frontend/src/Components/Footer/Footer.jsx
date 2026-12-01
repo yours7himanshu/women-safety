@@ -8,6 +8,7 @@ export default function Footer() {
       <div className="site-footer-inner">
         <p>ProtectHerZone</p>
         {!incidentFocus && <nav aria-label="Footer">
+          <Link to="/services">Safety tools</Link>
           <Link to="/about">About</Link>
           <Link to="/contact">Contact</Link>
           <Link to="/safety-guide">Safety &amp; Rights Guide</Link>

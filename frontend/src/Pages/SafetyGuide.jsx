@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { FiBookOpen } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
+import SafetyMasthead from '../Components/SafetyMasthead';
+import headerPhoto from '../Components/Assets/circle-check-in.webp';
 import { querySafetyGuide } from '../api';
+import { useAdaptiveUi } from '../context/useAdaptiveUi';
 
 const starterQuestions = ['What is Zero FIR?', 'How does the 181 helpline work?', 'How do I rehearse a check-in alert?'];
 
 export default function SafetyGuide() {
+  const { offline } = useAdaptiveUi();
   const navigate = useNavigate();
   const current = useRef(null);
   const [question, setQuestion] = useState('');
@@ -56,21 +61,23 @@ export default function SafetyGuide() {
 
   return (
     <div className="page page-stack">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-alert-surface p-4 text-alert-ink">
-        <p className="font-semibold">Not for active emergencies</p>
+      <div className="emergency-banner">
+        <p className="font-semibold text-alert-ink">Not for active emergencies</p>
         <a href="tel:112" className="action action-urgent">Dial 112</a>
       </div>
-      <div className="page-intro">
-        <h1 className="text-3xl font-bold text-ink">Safety &amp; Rights Guide</h1>
-        <p className="mt-2 text-muted">Find public resources for India. Leave out names, contact details and locations.</p>
-        <Link className="mt-2 inline-block text-sm font-semibold text-brand underline" to="/emergency">Open the SOS screen</Link>
-      </div>
+      <SafetyMasthead photo={headerPhoto} description="Women reading from a phone together">
+        <span className="section-label"><FiBookOpen aria-hidden="true" /> Public resources</span>
+        <h1>Safety &amp; Rights Guide</h1>
+        <p>Find public resources for India. Leave out names, contact details and locations.</p>
+        <Link className="text-link font-semibold" to="/emergency">Open the SOS screen</Link>
+      </SafetyMasthead>
+      {offline && <p className="inline-note" role="status">You’re offline. Asking the guide needs an internet connection.</p>}
       <div className="split-layout">
         <section className="panel space-y-4" aria-labelledby="guide-prompt">
           <h2 id="guide-prompt" className="text-xl">Ask about public resources</h2>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Example questions">
             {starterQuestions.map((example) => (
-              <button type="button" key={example} disabled={pending} onClick={() => setQuestion(example)}
+              <button type="button" key={example} disabled={offline || pending} onClick={() => setQuestion(example)}
                 className="action action-secondary text-sm">
                 {example}
               </button>
@@ -81,7 +88,7 @@ export default function SafetyGuide() {
             <textarea id="guide-question" aria-describedby="guide-help guide-error" rows={3} required maxLength={800} value={question}
               onChange={(event) => setQuestion(event.target.value)} />
             <p id="guide-help" className="field-help">Use up to 800 characters. Keep names, contact details and locations private.</p>
-            <button type="submit" disabled={pending || !question.trim()}
+            <button type="submit" disabled={offline || pending || !question.trim()}
               className="action action-primary">
               {pending ? 'Checking sources…' : 'Ask the guide'}
             </button>

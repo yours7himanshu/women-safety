@@ -4,9 +4,9 @@ export function isValidCoordinatePair(coords) {
   return Boolean(
     coords &&
       typeof coords.latitude === 'number' &&
-      Number.isFinite(coords.latitude) &&
+      Number.isFinite(coords.latitude) && Math.abs(coords.latitude) <= 90 &&
       typeof coords.longitude === 'number' &&
-      Number.isFinite(coords.longitude),
+      Number.isFinite(coords.longitude) && Math.abs(coords.longitude) <= 180,
   );
 }
 
@@ -42,8 +42,10 @@ export function formatFixSummary(fix) {
 export function createGeolocationManager(geo = globalThis.navigator?.geolocation) {
   const watches = new Set();
   const timers = new Set();
+  let generation = 0;
 
   function clearAll() {
+    generation += 1;
     for (const watchId of watches) {
       if (geo?.clearWatch) geo.clearWatch(watchId);
     }
@@ -59,9 +61,10 @@ export function createGeolocationManager(geo = globalThis.navigator?.geolocation
       onError({ code: 2, denied: false, message: 'Location is unavailable on this device.' });
       return () => {};
     }
+    const current = generation;
     let settled = false;
     const timerId = setTimeout(() => {
-      if (settled) return;
+      if (settled || current !== generation) return;
       settled = true;
       timers.delete(timerId);
       onError({ code: 3, denied: false, message: 'Location request timed out. You can still alert contacts without GPS.' });
@@ -70,7 +73,7 @@ export function createGeolocationManager(geo = globalThis.navigator?.geolocation
 
     geo.getCurrentPosition(
       (position) => {
-        if (settled) return;
+        if (settled || current !== generation) return;
         settled = true;
         clearTimeout(timerId);
         timers.delete(timerId);
@@ -88,7 +91,7 @@ export function createGeolocationManager(geo = globalThis.navigator?.geolocation
         });
       },
       (err) => {
-        if (settled) return;
+        if (settled || current !== generation) return;
         settled = true;
         clearTimeout(timerId);
         timers.delete(timerId);
@@ -117,9 +120,10 @@ export function createGeolocationManager(geo = globalThis.navigator?.geolocation
       onError({ code: 2, denied: false, message: 'Continuous location updates are unavailable on this device.' });
       return;
     }
+    const current = generation;
     const watchId = geo.watchPosition(
       (position) => {
-        if (!isValidCoordinatePair(position?.coords)) return;
+        if (current !== generation || !isValidCoordinatePair(position?.coords)) return;
         onSuccess({
           coords: {
             latitude: position.coords.latitude,
@@ -130,6 +134,7 @@ export function createGeolocationManager(geo = globalThis.navigator?.geolocation
         });
       },
       (err) => {
+        if (current !== generation) return;
         const denied = err?.code === 1;
         clearAll();
         onError({
@@ -169,6 +174,7 @@ export function useSafeGeolocation(onUpdate) {
 
   const stopAll = useCallback(() => {
     managerRef.current?.clearAll();
+    setStatus("Live updates stopped.");
     setPending(false);
     setWatching(false);
   }, []);

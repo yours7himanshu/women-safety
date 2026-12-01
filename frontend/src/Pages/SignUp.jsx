@@ -1,8 +1,13 @@
+import SafetyMasthead from '../Components/SafetyMasthead';
+import headerPhoto from '../Components/Assets/phone-support.webp';
 import { useState } from 'react';
+import { FiUserPlus } from 'react-icons/fi';
 import { Link, useNavigate } from 'react-router-dom';
 import { request } from '../api';
+import { useAdaptiveUi } from '../context/useAdaptiveUi';
 
 export default function SignUp() {
+  const { offline } = useAdaptiveUi();
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -27,9 +32,14 @@ export default function SignUp() {
   }
 
   return (
-    <div className="page page-narrow page-stack">
-      <div className="page-intro"><h1>Create an account</h1><p>Set up trusted contacts for rehearsal check-ins.</p></div>
+    <div className="page account-page">
+      <SafetyMasthead photo={headerPhoto} description="Women looking at a shared phone">
+        <span className="section-label"><FiUserPlus aria-hidden="true" /> New account</span>
+        <h1>Create an account</h1>
+        <p>Set up trusted contacts for rehearsal check-ins.</p>
+      </SafetyMasthead>
       <form method="post" onSubmit={handleSubmit} aria-busy={loading} className="panel space-y-4">
+        {offline && <p className="inline-note" role="status">You’re offline. Creating an account requires an internet connection.</p>}
         <div className="field">
           <label htmlFor="signup-name">Full name</label>
           <input id="signup-name" name="name" autoComplete="name" required maxLength={100} value={name}
@@ -58,7 +68,7 @@ export default function SignUp() {
         </label>
         <p id="signup-rehearsal-help" className="field-help">In an emergency, use the 112 dialler directly.</p>
         <p id="signup-error" className={errorMessage ? 'inline-error' : 'sr-only'} role="alert">{errorMessage}</p>
-        <button className="action action-primary" type="submit" disabled={loading}>{loading ? 'Creating account…' : 'Create account'}</button>
+        <button className="action action-primary" type="submit" disabled={offline || loading}>{loading ? 'Creating account…' : 'Create account'}</button>
       </form>
       <p>Already registered? <Link className="text-link" to="/login">Sign in</Link></p>
     </div>

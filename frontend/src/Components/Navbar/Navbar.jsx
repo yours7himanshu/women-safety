@@ -12,8 +12,8 @@ const destinations = [
 ];
 
 export default function Navbar() {
-  const { offline, lowData, lowDataRequested, networkConstrained, themePreference, changeTheme,
-    changeLowData, incidentFocus } = useAdaptiveUi();
+  const { offline, lowData, lowDataRequested, networkConstrained,
+    reducedMotion, moreContrast, changeLowData, incidentFocus } = useAdaptiveUi();
   const [isLogin, setIsLogin] = useState(false);
   const [sessionError, setSessionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
@@ -78,7 +78,11 @@ export default function Navbar() {
         <div className="site-status">
           <div className="site-status-inner">
             <span className="mode-label"><FiCheckCircle aria-hidden="true" /> Rehearsal / Demo Mode</span>
-            {lowData && !offline && <span className="low-data-label">Low-data mode</span>}
+            {lowData && !offline && (
+              <span className="low-data-label">
+                {networkConstrained ? 'Low-data mode (constrained connection)' : 'Low-data mode'}
+              </span>
+            )}
             <span className="header-message" role="status">{sessionError}</span>
           </div>
         </div>
@@ -104,23 +108,20 @@ export default function Navbar() {
           <h2 id="preferences-title">Display preferences</h2>
           <form method="dialog"><button className="action action-secondary">Close</button></form>
         </div>
-        <div className="field">
-          <label htmlFor="theme-preference">Colour theme</label>
-          <select id="theme-preference" value={themePreference} aria-describedby="theme-help"
-            onChange={(event) => changeTheme(event.target.value)}>
-            <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-          </select>
-          <p id="theme-help" className="field-help">System follows your device’s appearance.</p>
-        </div>
         <label htmlFor="low-data-preference" className="check-option">
           <input id="low-data-preference" type="checkbox" checked={lowDataRequested}
             aria-describedby="low-data-help" onChange={(event) => changeLowData(event.target.checked)} />
           <span>Low-Data Mode</span>
         </label>
         <p id="low-data-help" className="field-help">
-          {offline || networkConstrained ? 'Low-data mode is also active on this connection.' :
+          {offline || networkConstrained ? 'Low-data mode is also active automatically on this connection.' :
             'Only load optional images, video and map tiles when you ask.'}
         </p>
+        <dl className="reading-list text-sm" aria-label="Detected device preferences">
+          <div><dt>Connection</dt><dd>{offline ? 'Offline' : networkConstrained ? 'Constrained (Save-Data / 2G)' : 'Standard'}</dd></div>
+          <div><dt>Motion</dt><dd>{reducedMotion ? 'Reduced motion active' : 'Standard'}</dd></div>
+          <div><dt>Contrast</dt><dd>{moreContrast ? 'High contrast active' : 'Standard'}</dd></div>
+        </dl>
       </dialog>
     </>
   );

@@ -1,20 +1,24 @@
-import { FiArrowRight, FiPhone } from 'react-icons/fi';
+import { FiArrowUpRight, FiMapPin, FiPhone, FiShield } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import AdaptiveMedia from '../AdaptiveMedia';
-import women from '../Assets/women.png';
+import checkInPhoto from '../Assets/circle-check-in.webp';
 
 export default function Hero() {
   return (
-    <section className="hero" aria-labelledby="home-heading">
-      <div className="hero-copy">
-        <h1 id="home-heading">Safety tools for your everyday journeys</h1>
-        <p>Set up a check-in with someone you trust, find public safety resources, or call 112 for emergency help in India.</p>
-        <div className="flex flex-wrap gap-3">
-          <a className="action action-urgent" href="tel:112"><FiPhone aria-hidden="true" /> Call 112</a>
-          <Link className="action action-secondary" to="/emergency">Open SOS check-in <FiArrowRight aria-hidden="true" /></Link>
+    <section className="home-hero" aria-labelledby="home-heading">
+      <div className="home-hero-copy">
+        <span className="section-label"><FiShield aria-hidden="true" /> Women’s safety in India</span>
+        <h1 id="home-heading">Your safety.<br /><em>Your circle.</em></h1>
+        <p>Choose who to check in with, plan your journey home, and find women’s support services near you.</p>
+        <div className="hero-actions">
+          <Link className="action action-primary" to="/emergency">Open SOS check-in <FiArrowUpRight aria-hidden="true" /></Link>
+          <a className="action call-action" href="tel:112"><FiPhone aria-hidden="true" /> Call 112</a>
         </div>
       </div>
-      <AdaptiveMedia className="hero-media" description="" source={women} />
+      <div className="hero-scene">
+        <AdaptiveMedia className="cover-photo" description="Women checking a phone together" source={checkInPhoto} />
+        <Link className="scene-link" to="/policeStation"><FiMapPin aria-hidden="true" /> Find a police station <FiArrowUpRight aria-hidden="true" /></Link>
+      </div>
     </section>
   );
 }

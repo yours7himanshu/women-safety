@@ -1,3 +1,6 @@
+import { FiShield } from 'react-icons/fi';
+import SafetyMasthead from '../Components/SafetyMasthead';
+import headerPhoto from '../Components/Assets/training-session.webp';
 import { Link } from 'react-router-dom';
 import AdaptiveMedia from '../Components/AdaptiveMedia';
 import resourceOverview from '../Components/Assets/1.jpg';
@@ -10,10 +13,11 @@ import video from '../Components/Assets/defence-video.mp4';
 export default function SelfDefence() {
   return (
     <div className="page page-stack">
-      <div className="page-intro">
+      <SafetyMasthead photo={headerPhoto} description="Women preparing for boxing practice in a gym">
+        <span className="section-label"><FiShield aria-hidden="true" /> Practice library</span>
         <h1>Self-defence resources</h1>
         <p>Keep emergency contacts accessible and use the 112 dialler for immediate help in India.</p>
-      </div>
+      </SafetyMasthead>
       <div className="split-layout">
         <section className="panel space-y-4">
           <h2 className="text-xl">Preparing for a journey</h2>

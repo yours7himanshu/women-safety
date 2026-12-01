@@ -3,21 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#263f79" />
+    <meta name="theme-color" content="#60345f" />
     <title>Offline Emergency Help — ProtectHerZone</title>
     <style>
-      body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px; background: #f6f7fa; color: #111827; }
-      main { max-width: 480px; margin: 40px auto; background: #ffffff; border: 1px solid #c0c9da; border-radius: 16px; padding: 24px; }
-      .banner { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 600; color: #78350f; }
-      .dial { display: inline-block; margin-top: 16px; background: #9b2338; color: #ffffff; text-decoration: none; font-weight: 700; padding: 14px 24px; border-radius: 10px; font-size: 18px; }
-      p { line-height: 1.5; }
-      :focus-visible { outline: 3px solid #3159ab; outline-offset: 3px; }
-      @media (prefers-color-scheme: dark) {
-        :focus-visible { outline-color: #c2d5ff; }
-        body { color-scheme: dark; background: #111826; color: #f1f4fa; }
-        main { background: #1a2537; border-color: #899cba; }
-        .banner { background: #3d2e23; border-color: #ffd797; color: #ffd797; }
-        .dial { background: #ffb4c0; color: #40091a; }
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; margin: 0; padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: #fcf8f8; color: #302336; }
+      main { max-width: 480px; margin: clamp(16px, 6vw, 48px) auto; background: #fffdfd; border: 1px solid #dfd3de; border-radius: 18px; padding: clamp(20px, 5vw, 28px); box-shadow: 0 5px 18px #293e260a; }
+      h1 { font: 500 clamp(1.6rem, 5vw, 2.25rem)/1.1 Georgia, 'Times New Roman', serif; letter-spacing: -.035em; margin: 16px 0 12px; }
+      .banner { display: inline-block; background: #fff0d3; border: 1px solid #633909; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: #633909; }
+      .dial { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 16px; background: #a43428; color: #ffffff; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 28px; font-size: 17px; }
+      p { line-height: 1.55; color: #67596a; }
+      p strong { color: #302336; }
+      :focus-visible { outline: 3px solid #246a84; outline-offset: 3px; }
+      @media (prefers-contrast: more) {
+        main { border-width: 2px; border-color: #593352; }
+        p { color: #302336; }
       }
     </style>
   </head>

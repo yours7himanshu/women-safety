@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { AdaptiveUiContext } from './useAdaptiveUi';
-import { LOW_DATA_KEY, THEME_KEY, resolveAdaptiveUi } from './adaptivePreferences';
+import { LOW_DATA_KEY, resolveAdaptiveUi } from './adaptivePreferences';
 
 const mediaQueries = {
-  prefersDark: '(prefers-color-scheme: dark)',
   prefersReducedMotion: '(prefers-reduced-motion: reduce)',
   prefersContrast: '(prefers-contrast: more)',
 };
@@ -28,10 +27,9 @@ function browserSignals() {
 
 export default function AdaptiveUiProvider({ children }) {
   const [signals, setSignals] = useState(browserSignals);
-  const [theme, setTheme] = useState(() => readPreference(THEME_KEY));
   const [lowDataRequested, setLowDataRequested] = useState(() => readPreference(LOW_DATA_KEY) === 'true');
   const [incidentFocus, setIncidentFocus] = useState(false);
-  const settings = resolveAdaptiveUi({ ...signals, theme, lowDataRequested });
+  const settings = resolveAdaptiveUi({ ...signals, lowDataRequested });
 
   useEffect(() => {
     const update = () => setSignals(browserSignals());
@@ -48,13 +46,18 @@ export default function AdaptiveUiProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme;
+    root.dataset.offline = String(settings.offline);
+    root.dataset.lowData = String(settings.lowData);
+    root.dataset.reducedMotion = String(settings.reducedMotion);
+    root.dataset.contrast = settings.moreContrast ? 'more' : 'normal';
+    root.dataset.incidentFocus = String(incidentFocus);
+  }, [settings.theme, settings.offline, settings.lowData, settings.reducedMotion, settings.moreContrast, incidentFocus]);
 
   return (
     <AdaptiveUiContext.Provider value={{
       ...settings, lowDataRequested, incidentFocus, setIncidentFocus,
-      changeTheme(value) { setTheme(value); savePreference(THEME_KEY, value); },
       changeLowData(value) { setLowDataRequested(value); savePreference(LOW_DATA_KEY, String(value)); },
     }}>
       {children}

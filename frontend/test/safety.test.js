@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
+import { stationResults } from '../src/Pages/stationResults.js';
 import { stationPopup } from '../src/Pages/stationPopup.js';
 import {
   createGeolocationManager,
@@ -104,4 +105,25 @@ test('PWA manifest, offline 112 fallback, and service worker exclude private API
   assert.match(swSource, /startsWith\('\/api\/'\)/);
   assert.match(swSource, /offline-112\.html/);
   assert.equal(/BackgroundSync|syncManager/i.test(swSource), false);
+});
+
+test('police stations mapped as nodes, ways and relations have distinct numbered-list identities', () => {
+  const results = stationResults([
+    { type: 'way', id: 4, center: { lat: 0.01, lon: 0 } },
+    { type: 'node', id: 4, lat: 0, lon: 0 },
+    { type: 'relation', id: 4, center: { lat: 0.02, lon: 0 } },
+    { type: 'node', id: 5, lat: 94, lon: 0 },
+  ], 0, 0);
+  assert.deepEqual(results.map(s => s.id), ['node/4', 'way/4', 'relation/4']);
+  assert.equal(results[0].km, 0);
+});
+
+test('a stopped location watch cannot publish a late GPS fix', () => {
+  let publish;
+  const manager = createGeolocationManager({ watchPosition(success) { publish = success; return 1; }, clearWatch() {} });
+  let fixes = 0;
+  manager.startWatch(() => { fixes++; }, assert.fail);
+  manager.clearAll();
+  publish({ coords: { latitude: 0, longitude: 0 } });
+  assert.equal(fixes, 0);
 });

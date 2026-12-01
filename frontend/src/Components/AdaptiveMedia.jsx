@@ -19,11 +19,11 @@ export default function AdaptiveMedia({ source, description, video = false, clas
       {available && !video && imageState !== 'ready' && (
         <p className="media-status" role="status">{imageState === 'error' ? 'Image unavailable.' : 'Loading image…'}</p>
       )}
-      {!available && <div className="p-4 text-center">
+      {!available && <div className="p-4 text-center space-y-2">
         <button type="button" className="action action-secondary" onClick={() => setRequested(true)} disabled={offline}>
           {video ? 'Load video' : 'Load image'}
         </button>
-        {offline && <p className="field-help mt-2">Available when you reconnect.</p>}
+        {offline && <p className="field-help">Available when you reconnect.</p>}
       </div>}
     </div>
   );

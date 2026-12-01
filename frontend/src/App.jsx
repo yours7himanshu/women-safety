@@ -46,7 +46,18 @@ export default function App() {
           <Routes>
             {screens.map(([path, Screen]) => <Route key={path} path={path} element={<Screen />} />)}
             <Route path="/submit-newsletter" element={<Newsletter standalone />} />
-            <Route path="*" element={<div className="page"><h1>Page unavailable</h1><a className="action action-secondary" href="/">Go home</a></div>} />
+            <Route path="*" element={
+              <div className="page page-narrow page-stack">
+                <div className="page-intro">
+                  <h1>Page unavailable</h1>
+                  <p>The page you requested could not be found.</p>
+                </div>
+                <div className="hero-actions">
+                  <a className="action action-primary" href="/">Go home</a>
+                  <a className="action action-urgent" href="tel:112">Call 112</a>
+                </div>
+              </div>
+            } />
           </Routes>
         </Suspense>
       </main>

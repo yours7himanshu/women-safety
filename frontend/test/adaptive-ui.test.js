@@ -18,13 +18,9 @@ test('offline, save-data, 2g and explicit preference independently enable low-da
   );
 });
 
-test('appearance follows system defaults and honours explicit theme overrides', () => {
-  assert.equal(resolveAdaptiveUi().themePreference, 'system');
+test('appearance stays light with dark system or saved preferences', () => {
   assert.equal(resolveAdaptiveUi().theme, 'light');
-  assert.equal(resolveAdaptiveUi({ prefersDark: true }).theme, 'dark');
-  assert.equal(resolveAdaptiveUi({ prefersDark: true, theme: 'light' }).theme, 'light');
-  assert.equal(resolveAdaptiveUi({ theme: 'dark' }).theme, 'dark');
-  assert.equal(resolveAdaptiveUi({ theme: 'unknown' }).themePreference, 'system');
+  assert.equal(resolveAdaptiveUi({ prefersDark: true, theme: 'dark' }).theme, 'light');
   const value = resolveAdaptiveUi({ prefersReducedMotion: true, prefersContrast: true });
   assert.equal(value.reducedMotion, true);
   assert.equal(value.moreContrast, true);

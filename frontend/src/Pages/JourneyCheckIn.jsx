@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { FiClock, FiPhone } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
+import SafetyMasthead from '../Components/SafetyMasthead';
+import headerPhoto from '../Components/Assets/commuter-check-in.webp';
+import { useAdaptiveUi } from '../context/useAdaptiveUi';
 import {
   cancelJourney,
   checkInJourney,
@@ -10,14 +14,8 @@ import {
   listJourneys,
 } from '../api';
 
-const JOURNEY_BADGES = {
-  active: 'bg-info text-info-ink border-line',
-  checked_in: 'bg-positive text-positive-ink border-line',
-  cancelled: 'bg-soft text-ink border-line',
-  escalated: 'bg-alert-surface text-alert-ink border-line',
-};
-
 export default function JourneyCheckIn() {
+  const { offline } = useAdaptiveUi();
   const [sessionState, setSessionState] = useState('loading');
   const [contacts, setContacts] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -118,36 +116,39 @@ export default function JourneyCheckIn() {
 
   return (
     <div className="page page-stack">
-
-      <div className="page-intro">
-        <h1 className="text-3xl font-bold text-ink">Timed Journey Check-in</h1>
-        <p className="text-muted">
-          Set a server-enforced arrival deadline in UTC. If you do not check in before the grace deadline passes, the background worker escalates once to your selected verified contacts even if your browser tab is closed or offline.
+      <SafetyMasthead photo={headerPhoto} description="A commuter checking her phone on a station platform">
+        <span className="section-label"><FiClock aria-hidden="true" /> Timed journeys</span>
+        <h1>Timed Journey Check-in</h1>
+        <p>
+          Choose an arrival time and who should hear from you. If you miss your check-in and grace period, a rehearsal alert is queued for those contacts, even when this page is closed.
         </p>
-      </div>
+      </SafetyMasthead>
+
+      {offline && <p className="inline-note" role="status">You’re offline. Starting or updating a timer requires an internet connection.</p>}
 
       {sessionState === 'loading' && <p className="loading-state" role="status">Checking session…</p>}
 
       {sessionState === 'signed_out' && (
         <section className="space-y-3 panel">
           <p className="text-ink">Sign in to start or manage a timed journey check-in.</p>
-          <Link className="action action-primary" to="/login">
-            Sign in
-          </Link>
+          <div className="hero-actions">
+            <Link className="action action-primary" to="/login">Sign in</Link>
+            <a className="action call-action" href="tel:112"><FiPhone aria-hidden="true" /> Call 112</a>
+          </div>
         </section>
       )}
 
-      <p id="journey-status" role="status" className={errorMessage ? "inline-error" : statusMessage ? "inline-note" : "sr-only"}>{errorMessage || statusMessage}</p>
+      <p id="journey-status" role="status" className={errorMessage ? 'inline-error' : statusMessage ? 'inline-note' : 'sr-only'}>
+        {errorMessage || statusMessage}
+      </p>
 
       {sessionState === 'signed_in' && (
         <div className="split-layout">
           <form method="post" onSubmit={handleStartJourney} className="space-y-4 panel">
             <h2 className="text-xl font-semibold text-ink">Start a timed journey</h2>
 
-            <div>
-              <label htmlFor="journey-label" className="mb-1 block text-sm font-medium text-ink">
-                Journey label
-              </label>
+            <div className="field">
+              <label htmlFor="journey-label">Journey label</label>
               <input
                 id="journey-label"
                 aria-describedby="journey-label-help journey-status"
@@ -156,52 +157,45 @@ export default function JourneyCheckIn() {
                 maxLength={100}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                className="w-full rounded-lg border border-line px-3 py-2 text-ink"
               />
               <p id="journey-label-help" className="field-help">Use a short label such as Evening commute.</p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="journey-duration" className="mb-1 block text-sm font-medium text-ink">
-                  Check-in due in (minutes)
-                </label>
+              <div className="field">
+                <label htmlFor="journey-duration">Check-in due in (minutes)</label>
                 <input
                   id="journey-duration"
-                aria-describedby="journey-duration-help journey-status"
+                  aria-describedby="journey-duration-help journey-status"
                   type="number"
                   min={1}
                   max={720}
                   required
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(e.target.value)}
-                  className="w-full rounded-lg border border-line px-3 py-2 text-ink"
                 />
-              <p id="journey-duration-help" className="field-help">Choose between 1 and 720 minutes.</p>
+                <p id="journey-duration-help" className="field-help">Choose between 1 and 720 minutes.</p>
               </div>
 
-              <div>
-                <label htmlFor="journey-grace" className="mb-1 block text-sm font-medium text-ink">
-                  Grace period (seconds)
-                </label>
+              <div className="field">
+                <label htmlFor="journey-grace">Grace period (seconds)</label>
                 <input
                   id="journey-grace"
-                aria-describedby="journey-grace-help journey-status"
+                  aria-describedby="journey-grace-help journey-status"
                   type="number"
                   min={0}
                   max={3600}
                   required
                   value={gracePeriodSeconds}
                   onChange={(e) => setGracePeriodSeconds(e.target.value)}
-                  className="w-full rounded-lg border border-line px-3 py-2 text-ink"
                 />
-              <p id="journey-grace-help" className="field-help">Allow extra time after the deadline, between 0 and 3600 seconds.</p>
+                <p id="journey-grace-help" className="field-help">Allow extra time after the deadline, between 0 and 3600 seconds.</p>
               </div>
             </div>
 
             {contacts.length === 0 ? (
-              <p className="text-sm text-muted">
-                No verified contacts available. <Link className="underline text-brand" to="/familyDetails">Verify a trusted contact first</Link>.
+              <p className="empty-state">
+                No verified contacts available. <Link className="text-link" to="/familyDetails">Verify a trusted contact first</Link>.
               </p>
             ) : (
               <fieldset className="space-y-2">
@@ -216,7 +210,6 @@ export default function JourneyCheckIn() {
                         type="checkbox"
                         checked={selectedIds.includes(c.id)}
                         onChange={() => toggleRecipient(c.id)}
-                        className="h-4 w-4"
                       />
                       <span className="text-sm text-ink">
                         {c.label} ({c.channel.toUpperCase()} · {c.maskedAddress})
@@ -229,30 +222,31 @@ export default function JourneyCheckIn() {
 
             <button
               type="submit"
-              disabled={submitting || selectedIds.length === 0}
+              disabled={offline || submitting || selectedIds.length === 0}
               className="action action-primary"
             >
               {submitting ? 'Starting timer…' : 'Start server check-in timer'}
             </button>
           </form>
 
-
           <section className="space-y-3 panel">
             <h2 className="text-xl font-semibold text-ink">Your journeys</h2>
             {journeys.length === 0 ? (
-              <p className="text-sm text-muted">No check-in journeys started yet.</p>
+              <p className="empty-state">No check-in journeys started yet.</p>
             ) : (
               <ul aria-live="polite" className="space-y-3">
                 {journeys.map((journey) => {
                   const isBusy = busyId === journey.journeyId;
-                  const badge = JOURNEY_BADGES[journey.status] || JOURNEY_BADGES.active;
                   return (
-                    <li key={journey.journeyId} className="space-y-2 rounded-lg border border-line p-4">
+                    <li key={journey.journeyId} className="space-y-3 rounded-xl border border-line p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
+                        <div className="space-y-1 min-w-0">
                           <p className="font-semibold text-ink">{journey.label}</p>
                           <p className="text-xs text-muted">
-                            Due (UTC): {journey.dueAt} · Grace deadline (UTC): {journey.graceDeadlineAt}
+                            Due {new Date(journey.dueAt).toLocaleString()} (UTC: {journey.dueAt})
+                          </p>
+                          <p className="text-xs text-muted">
+                            Grace deadline (UTC): {journey.graceDeadlineAt}
                           </p>
                           {journey.linkedIncidentId && (
                             <p className="text-xs font-mono text-alert-ink">
@@ -260,7 +254,7 @@ export default function JourneyCheckIn() {
                             </p>
                           )}
                         </div>
-                        <span className={`rounded border px-2.5 py-0.5 text-xs font-semibold ${badge}`}>
+                        <span className="status-badge status-pill" data-tone={journey.status}>
                           {journey.status}
                         </span>
                       </div>
@@ -269,7 +263,7 @@ export default function JourneyCheckIn() {
                         <div className="flex flex-wrap gap-2 pt-1">
                           <button
                             type="button"
-                            disabled={isBusy}
+                            disabled={offline || isBusy}
                             onClick={() =>
                               handleAction(
                                 journey.journeyId,
@@ -283,7 +277,7 @@ export default function JourneyCheckIn() {
                           </button>
                           <button
                             type="button"
-                            disabled={isBusy}
+                            disabled={offline || isBusy}
                             onClick={() =>
                               handleAction(
                                 journey.journeyId,
@@ -291,13 +285,13 @@ export default function JourneyCheckIn() {
                                 `Extended "${journey.label}" by 15 minutes.`,
                               )
                             }
-                            className="min-h-11 rounded border border-line px-3 text-sm font-medium text-info-ink disabled:opacity-50"
+                            className="action action-secondary"
                           >
                             Extend +15 min
                           </button>
                           <button
                             type="button"
-                            disabled={isBusy}
+                            disabled={offline || isBusy}
                             onClick={() =>
                               handleAction(
                                 journey.journeyId,
@@ -305,7 +299,7 @@ export default function JourneyCheckIn() {
                                 `Cancelled "${journey.label}".`,
                               )
                             }
-                            className="min-h-11 rounded border border-line px-3 text-sm font-medium text-ink disabled:opacity-50"
+                            className="action action-warn"
                           >
                             Cancel
                           </button>

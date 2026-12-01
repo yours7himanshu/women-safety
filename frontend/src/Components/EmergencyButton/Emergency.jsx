@@ -1,4 +1,6 @@
+import PositionMap from '../PositionMap';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FiShield } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import {
   cancelIncident,
@@ -304,7 +306,8 @@ export default function Emergency() {
 
   return (
     <div className="page page-stack">
-      <div className="page-intro">
+      <div className="page-intro sos-intro">
+        <span className="section-label"><FiShield aria-hidden="true" /> {focusMode ? 'Active alert' : 'Rehearsal SOS'}</span>
         <h1 ref={focusHeading} tabIndex={-1}>{focusMode ? 'Active Check-In Focus' : 'SOS check-in'}</h1>
         <p>Rehearsal alerts go to verified contacts you choose. For immediate emergency help in India, dial 112.</p>
         <div className="flex flex-wrap gap-2">
@@ -318,6 +321,8 @@ export default function Emergency() {
           Cancelling stops unsent alerts and queues a correction for recipients already notified.
         </p>}
       </div>
+
+      {offline && <p className="inline-note" role="status">You’re offline. Alerts are not queued offline — call 112 directly if you need immediate help.</p>}
 
       <p id="check-in-feedback" role="status" aria-live="polite"
         className={errorMessage ? 'inline-error' : statusNote ? 'inline-note' : 'sr-only'}>{errorMessage || statusNote}</p>
@@ -363,12 +368,20 @@ export default function Emergency() {
             </label>
             <p id="prepare-share-help" className="field-help">A latest-only link expires in 15 minutes. Notification previews omit your coordinates.</p>
             {shareLocation && (
-              <div className="inline-note space-y-2">
-                <button type="button" className="action action-secondary" onClick={geo.captureOnce} disabled={geo.pending}>Refresh GPS fix</button>
-                <p role="status">{geo.status || 'You can send the alert without a GPS fix.'}</p>
-                {geo.summary && <p>{geo.summary.coordsText} · {geo.summary.accuracyText} · {geo.summary.capturedAtText}</p>}
+              <div className="space-y-3">
+                <div className="inline-note space-y-2">
+                  <button type="button" className="action action-secondary" onClick={geo.captureOnce} disabled={geo.pending}>Refresh GPS fix</button>
+                  <p role="status">{geo.status || 'You can send the alert without a GPS fix.'}</p>
+                  {geo.summary && <p>{geo.summary.coordsText} · {geo.summary.accuracyText} · {geo.summary.capturedAtText}</p>}
+                </div>
+                {geo.fix && <PositionMap lat={geo.fix.coords.latitude} lng={geo.fix.coords.longitude} accuracy={geo.fix.coords.accuracy} label="Location preview" />}
               </div>
             )}
+            <p className="field-help">
+              {selectedIds.length === 0
+                ? 'Select at least one verified contact to queue a rehearsal alert.'
+                : `Ready to notify ${selectedIds.length} verified ${selectedIds.length === 1 ? 'contact' : 'contacts'}.`}
+            </p>
             <button type="button" className="action action-primary w-full sm:w-auto"
               disabled={offline || submitting || selectedIds.length === 0} onClick={handleSendAlert}>
               {submitting ? 'Queuing alert…' : 'Send check-in alert'}
@@ -421,6 +434,7 @@ export default function Emergency() {
                 <button type="button" className="action action-secondary" disabled={offline || sharingBusy}
                   onClick={geo.startWatching}>Resume location updates on this device</button>
               )}
+              {activeShares.length > 0 && geo.fix && <PositionMap lat={geo.fix.coords.latitude} lng={geo.fix.coords.longitude} accuracy={geo.fix.coords.accuracy} label="Latest device reading" />}
               {geo.watching && (
                 <button type="button" className="action action-secondary" onClick={geo.stopAll}>Pause GPS updates on this device</button>
               )}
