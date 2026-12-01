@@ -12,7 +12,10 @@
     "lint": "eslint . --max-warnings 0",
     "test": "npm run build && node --test test/*.test.cjs",
     "load-test": "npm run build && node scripts/load-test.mjs",
-    "eval:assistant": "npm run build && node dist/ai/evals/runEvals.js"
+    "eval:assistant": "npm run build && node dist/ai/evals/runEvals.js",
+    "build:cloudflare": "npm run build && node scripts/build-cloudflare.cjs",
+    "deploy": "wrangler deploy",
+    "cf:dev": "wrangler dev --test-scheduled"
   },
   "author": "Himanshu Dinkar",
   "license": "ISC",
@@ -39,10 +42,12 @@
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^8.0.2",
     "autocannon": "^9.0.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
     "mongodb-memory-server-core": "^10.4.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.48.0"
+    "typescript-eslint": "^8.48.0",
+    "wrangler": "^4.170.0"
   }
 }

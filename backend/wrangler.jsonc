@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "protectherzone-api",
+  "main": "dist/cloudflare/cloudflareEntry.mjs",
+  "compatibility_date": "2026-12-01",
+  // This date activates native nodejs_compat and nodejs_compat_v2, including node:http.
+  "compatibility_flags": ["enable_nodejs_http_server_modules"],
+  "build": { "command": "npm run build:cloudflare" },
+  "no_bundle": true,
+  "find_additional_modules": true,
+  "rules": [{ "type": "Text", "globs": ["ai/knowledge/*.md"], "fallthrough": true }],
+  "durable_objects": {
+    "bindings": [{ "name": "EXPRESS_ORIGIN", "class_name": "ExpressOrigin" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ExpressOrigin"] }],
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "NODE_ENV": "production" }
+}
