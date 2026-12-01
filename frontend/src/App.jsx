@@ -1,81 +1,56 @@
-import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
-import Navbar from "./Components/Navbar/Navbar";
-import ScrollToTop from "./Components/ScrollToTop/ScrollToTop";
-import Shop from "./Pages/Shop";
-import SelfDefense from "./Pages/SelfDefence";
-import LoginSignUp from "./Pages/LoginSignUp";
-import NewsLetter from "./Components/NewsLetter/NewsLetter";
-import UserLocation from "./Pages/UserLocation";
-import Footer from "./Components/Footer/Footer";
-import SignUp from "./Pages/SignUp";
-import Community from "./Components/Community/Community";
+import { lazy, Suspense } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import Navbar from './Components/Navbar/Navbar';
+import Footer from './Components/Footer/Footer';
+import ScrollToTop from './Components/ScrollToTop/ScrollToTop';
+import AdaptiveUiProvider from './context/AdaptiveUiContext';
 
-import Contact from "./Pages/Contact";
-import Services from "./Pages/Services";
-import About from "./Pages/About";
+const Shop = lazy(() => import('./Pages/Shop'));
+const Login = lazy(() => import('./Pages/LoginSignUp'));
+const SignUp = lazy(() => import('./Pages/SignUp'));
+const Newsletter = lazy(() => import('./Components/NewsLetter/NewsLetter'));
+const Contact = lazy(() => import('./Pages/Contact'));
+const Services = lazy(() => import('./Pages/Services'));
+const About = lazy(() => import('./Pages/About'));
+const Community = lazy(() => import('./Components/Community/Community'));
+const UserLocation = lazy(() => import('./Pages/UserLocation'));
+const PoliceStation = lazy(() => import('./Pages/PoliceStation'));
+const Emergency = lazy(() => import('./Components/EmergencyButton/Emergency'));
+const SelfDefence = lazy(() => import('./Pages/SelfDefence'));
+const Donation = lazy(() => import('./Pages/Donation'));
+const Contacts = lazy(() => import('./Pages/FamilyContactForm'));
+const Message = lazy(() => import('./Components/Message Sent/Message'));
+const InviteResponse = lazy(() => import('./Pages/InviteResponse'));
+const RecipientAck = lazy(() => import('./Pages/RecipientAck'));
+const SafetyGuide = lazy(() => import('./Pages/SafetyGuide'));
+const JourneyCheckIn = lazy(() => import('./Pages/JourneyCheckIn'));
 
-import PoliceStation from "./Pages/PoliceStation";
-import Emergency from "./Components/EmergencyButton/Emergency";
-import Donation from "./Pages/Donation";
-import FamilyContactForm from "./Pages/FamilyContactForm";
-import DetailDisplay from "./Pages/DetailDisplay";
-import Message from "./Components/Message Sent/Message";
-import InviteResponse from "./Pages/InviteResponse";
-import RecipientAck from "./Pages/RecipientAck";
-import JourneyCheckIn from "./Pages/JourneyCheckIn";
+const screens = [
+  ['/', Shop], ['/shop', Shop], ['/login', Login], ['/signUp', SignUp],
+  ['/contact', Contact], ['/services', Services], ['/about', About],
+  ['/community', Community], ['/userLocation', UserLocation], ['/detailDisplay', UserLocation],
+  ['/policeStation', PoliceStation], ['/emergency', Emergency], ['/selfDefence', SelfDefence],
+  ['/donation', Donation], ['/familyDetails', Contacts], ['/message', Message],
+  ['/invite', InviteResponse], ['/invite/:token', InviteResponse], ['/ack/:token', RecipientAck],
+  ['/safety-guide', SafetyGuide], ['/journeys', JourneyCheckIn],
+];
 
-
-
-const SafetyGuide = lazy(() => import("./Pages/SafetyGuide"));
-
-function App() {
+export default function App() {
   return (
-    <>
+    <AdaptiveUiProvider>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Navbar />
       <ScrollToTop />
-      <Routes>
-    
-        <Route path="/" element={<Shop />} />
-        <Route path="/login" element={<LoginSignUp />} />
-        <Route path="/signUp" element={<SignUp />} />
-        <Route path="/shop" element={<Shop />} />
-       
-        <Route path="/submit-newsletter" element={<NewsLetter />} />
-        
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/services" element={<Services/>} />
-        <Route path="/about" element={<About />} />
-        <Route path="/community" element={<Community />} />
-        
-        <Route path="/userLocation" element = {<UserLocation/>}/>
-        <Route path="/policeStation" element = {<PoliceStation/>}/>
-        <Route path="/emergency" element = {<Emergency/>}/>
-        <Route path="/selfDefence" element = {<SelfDefense/>}/>
-        <Route path="/donation" element = {<Donation/>}/>
-        <Route path="/familyDetails" element = {<FamilyContactForm/>}/>
-        <Route path="/detailDisplay" element = {<DetailDisplay/>}/>
-        <Route path="/message" element = {<Message/>}/>
-        <Route path="/invite" element = {<InviteResponse/>}/>
-        <Route path="/invite/:token" element = {<InviteResponse/>}/>
-        <Route path="/ack/:token" element = {<RecipientAck/>}/>
-        <Route path="/safety-guide" element={<Suspense fallback={<main className="px-5 pt-24"><a href="tel:112">Call 112</a></main>}><SafetyGuide /></Suspense>} />
-        <Route path="/journeys" element = {<JourneyCheckIn/>}/>
-
-
-
-
-
-
-
-
-
-      
-     
-      </Routes>
+      <main id="main-content" tabIndex={-1}>
+        <Suspense fallback={<div className="page"><p className="loading-state" role="status">Loading page…</p></div>}>
+          <Routes>
+            {screens.map(([path, Screen]) => <Route key={path} path={path} element={<Screen />} />)}
+            <Route path="/submit-newsletter" element={<Newsletter standalone />} />
+            <Route path="*" element={<div className="page"><h1>Page unavailable</h1><a className="action action-secondary" href="/">Go home</a></div>} />
+          </Routes>
+        </Suspense>
+      </main>
       <Footer />
-    </>
+    </AdaptiveUiProvider>
   );
 }
-
-export default App;

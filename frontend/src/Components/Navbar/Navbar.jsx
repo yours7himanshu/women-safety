@@ -1,30 +1,34 @@
-import { useEffect } from "react";
-import { useState } from "react";
-import { getSession, request, serializeSessionChange } from "../../api";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from 'react';
+import { FiBookOpen, FiCheckCircle, FiClock, FiPhone, FiSettings, FiShield, FiUsers } from 'react-icons/fi';
+import { Link, NavLink } from 'react-router-dom';
+import { getSession, request, serializeSessionChange } from '../../api';
+import { useAdaptiveUi } from '../../context/useAdaptiveUi';
 
-function Navbar() {
-  const [isActive, setIsActive] = useState("Shop");
+const destinations = [
+  { path: '/emergency', name: 'SOS check-in', short: 'SOS', Icon: FiShield },
+  { path: '/journeys', name: 'Journeys', short: 'Journeys', Icon: FiClock },
+  { path: '/familyDetails', name: 'Contacts', short: 'Contacts', Icon: FiUsers },
+  { path: '/safety-guide', name: 'Safety & Rights Guide', short: 'Guide', Icon: FiBookOpen },
+];
+
+export default function Navbar() {
+  const { offline, lowData, lowDataRequested, networkConstrained, themePreference, changeTheme,
+    changeLowData, incidentFocus } = useAdaptiveUi();
   const [isLogin, setIsLogin] = useState(false);
-  const [openMenu, setIsOpenMenu] = useState(false);
-  const [username, setUsername] = useState("");
-
   const [sessionError, setSessionError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
+  const settings = useRef(null);
+  const settingsButton = useRef(null);
 
   useEffect(() => {
     let mounted = true;
     try {
       for (const key of ['accessToken', 'isLogin', 'username', 'user']) localStorage.removeItem(key);
-    } catch {
-      // Cookie sessions still work if browser storage is blocked.
-    }
+    } catch { /* Storage may be blocked. Cookie sessions still work. */ }
     getSession().then((user) => {
-      if (!mounted) return;
-      setIsLogin(Boolean(user));
-      setUsername(user?.username || '');
+      if (mounted) setIsLogin(Boolean(user));
     }).catch(() => {
-      if (mounted) setSessionError('Account status unavailable. Reload to retry.');
+      if (mounted && navigator.onLine) setSessionError('Account status unavailable.');
     });
     return () => { mounted = false; };
   }, []);
@@ -42,53 +46,82 @@ function Navbar() {
     }
   }
 
+  const visibleLinks = incidentFocus ? destinations.slice(0, 1) : destinations;
+
   return (
-    <div className="flex justify-between  items-center p-4 shadow-md h-16 w-full bg-pink-600 fixed z-90">
-      <div className="flex items-center gap-2">
-        {sessionError && <p role="status" className="absolute top-16 left-0 bg-white px-4 py-2 text-red-900">{sessionError}</p>}
-        <p className="text-white text-2xl md:text-4xl font-bold">ProtectHerZone</p>
-      </div>
-      <div className="md:hidden flex flex-col cursor-pointer" onClick={() => setIsOpenMenu((prev) => !prev)}>
-        <div className={`w-6 h-1 bg-white my-1 ml-20 transition-transform ${openMenu ? "transform rotate-45 translate-y-2" : ""}`}></div>
-        <div className={`w-6 h-1 bg-white my-1 ml-20 transition-opacity ${openMenu ? "opacity-0" : ""}`}></div>
-        <div className={`w-6 h-1 bg-white my-1 ml-20 transition-transform ${openMenu ? "transform -rotate-45 -translate-y-2" : ""}`}></div>
-      </div>
-      <ul className={`md:flex items-center justify-center gap-8 ml-16 text-white text-lg font-medium ${openMenu ? "flex flex-col absolute top-16 left-0 w-full bg-pink-600 shadow-lg p-4" : "hidden"}`}>
-        {isLogin ? (
-          <>
-            <li onClick={() => { setIsActive("shop"); setIsOpenMenu(false); }} className="cursor-pointer">
-              <Link to="/shop" className="no-underline text-white">Home</Link>
-              {isActive === "shop" && <hr className="border-none w-4/5 h-1 rounded-full bg-white" />}
-            </li>
-            <li onClick={() => { setIsActive("Contact"); setIsOpenMenu(false); }} className="cursor-pointer">
-              <Link to="/contact" className="no-underline text-white">Contact Us</Link>
-              {isActive === "Contact" && <hr className="border-none w-4/5 h-1 rounded-full bg-white" />}
-            </li>
-            <li onClick={() => { setIsActive("About"); setIsOpenMenu(false); }} className="cursor-pointer">
-              <Link to="/about" className="no-underline text-white">About</Link>
-              {isActive === "About" && <hr className="border-none w-4/5 h-1 rounded-full bg-white" />}
-            </li>
-            <li onClick={() => { setIsActive("Services"); setIsOpenMenu(false); }} className="cursor-pointer">
-              <Link to="/services" className="no-underline text-white">Services</Link>
-              {isActive === "Services" && <hr className="border-none w-4/5 h-1 rounded-full bg-white" />}
-            </li>
-          </>
-        ) : null}
-      </ul>
-      <div className="flex items-center gap-12">
-        {!isLogin ? (
-          <Link to="/login">
-            <button className="w-32 h-12 outline-none border-none rounded-lg text-pink-600 bg-white text-lg font-medium cursor-pointer">Login</button>
+    <>
+      <header className="site-header">
+        <div className="site-bar">
+          <Link to="/" className="wordmark" aria-label="ProtectHerZone home">
+            <span className="wordmark-icon"><FiShield aria-hidden="true" /></span>
+            <span>ProtectHerZone</span>
           </Link>
-        ) : (
-          <>
-            <h5 className="text-white max-md:hidden">{username}</h5>
-            <button onClick={handleLogout} disabled={signingOut} className="w-32 h-12 outline-none border-none rounded-lg text-pink-600 bg-white text-lg font-medium cursor-pointer">Logout</button>
-          </>
-        )}
+          <nav className="desktop-nav" aria-label="Primary">
+            {visibleLinks.map(({ path, name, short }) => (
+              <NavLink key={path} to={path} aria-label={name}>{short}</NavLink>
+            ))}
+            <a href="tel:112" className="action action-urgent"><FiPhone aria-hidden="true" /> Call 112</a>
+          </nav>
+          <div className="header-tools">
+            {!incidentFocus && (isLogin ? (
+              <button type="button" className="account-link" onClick={handleLogout} disabled={signingOut}>
+                {signingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            ) : <Link className="account-link" to="/login">Sign in</Link>)}
+            {!incidentFocus && <button type="button" ref={settingsButton} className="settings-button"
+              aria-label="Display preferences" aria-haspopup="dialog" aria-controls="display-preferences"
+              onClick={() => settings.current.showModal()}>
+              <FiSettings aria-hidden="true" />
+            </button>}
+          </div>
+        </div>
+        <div className="site-status">
+          <div className="site-status-inner">
+            <span className="mode-label"><FiCheckCircle aria-hidden="true" /> Rehearsal / Demo Mode</span>
+            {lowData && !offline && <span className="low-data-label">Low-data mode</span>}
+            <span className="header-message" role="status">{sessionError}</span>
+          </div>
+        </div>
+      </header>
+
+      <div className={offline ? 'offline-strip' : 'sr-only'} aria-live="polite">
+        {offline && <div className="site-status-inner">
+          <span>You’re offline. Check-in changes need a connection.</span>
+          <a href="tel:112" className="action action-urgent">Call 112</a>
+        </div>}
       </div>
-    </div>
+
+      <nav className="mobile-dock" aria-label="Quick actions">
+        <a href="tel:112" className="dock-urgent" aria-label="Call 112"><FiPhone aria-hidden="true" />112</a>
+        {visibleLinks.map(({ path, name, short, Icon }) => (
+          <NavLink key={path} to={path} aria-label={name}><Icon aria-hidden="true" />{short}</NavLink>
+        ))}
+      </nav>
+
+      <dialog ref={settings} id="display-preferences" className="preferences panel" aria-labelledby="preferences-title"
+        onClose={() => settingsButton.current?.focus()}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="preferences-title">Display preferences</h2>
+          <form method="dialog"><button className="action action-secondary">Close</button></form>
+        </div>
+        <div className="field">
+          <label htmlFor="theme-preference">Colour theme</label>
+          <select id="theme-preference" value={themePreference} aria-describedby="theme-help"
+            onChange={(event) => changeTheme(event.target.value)}>
+            <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+          </select>
+          <p id="theme-help" className="field-help">System follows your device’s appearance.</p>
+        </div>
+        <label htmlFor="low-data-preference" className="check-option">
+          <input id="low-data-preference" type="checkbox" checked={lowDataRequested}
+            aria-describedby="low-data-help" onChange={(event) => changeLowData(event.target.checked)} />
+          <span>Low-Data Mode</span>
+        </label>
+        <p id="low-data-help" className="field-help">
+          {offline || networkConstrained ? 'Low-data mode is also active on this connection.' :
+            'Only load optional images, video and map tiles when you ask.'}
+        </p>
+      </dialog>
+    </>
   );
 }
-
-export default Navbar;
