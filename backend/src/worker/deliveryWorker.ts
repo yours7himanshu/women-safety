@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { Contact } from '../contacts/contactModels.js';
 import { Incident } from '../incidents/incidentModels.js';
+import { Journey, type JourneyRecord } from '../journeys/journeyModels.js';
+import { createAppLogger, type AppLogger } from '../observability/logger.js';
 import { Delivery, type DeliveryRecord } from '../outbox/deliveryModels.js';
 import {
   createMockSmsProvider,
@@ -9,7 +11,14 @@ import {
   NotificationDeliveryError,
   type ProviderRegistry,
 } from '../outbox/notificationProvider.js';
-import { decryptText, parseCryptoConfig, type CryptoConfig } from '../security/crypto.js';
+import {
+  decryptText,
+  encryptText,
+  generateOpaqueToken,
+  hashToken,
+  parseCryptoConfig,
+  type CryptoConfig,
+} from '../security/crypto.js';
 
 export interface WorkerOptions {
   workerId?: string;
@@ -17,6 +26,7 @@ export interface WorkerOptions {
   providers: ProviderRegistry;
   appBaseUrl: string;
   findSenderName: (ownerId: string) => Promise<string>;
+  logger?: AppLogger;
   leaseDurationMs?: number;
   maxAttempts?: number;
   baseBackoffMs?: number;
@@ -31,6 +41,7 @@ export function computeBackoffDelayMs(attempt: number, baseMs: number, maxMs: nu
 
 export function createDeliveryWorker(options: WorkerOptions) {
   const workerId = options.workerId || `worker-${randomUUID()}`;
+  const logger = options.logger || createAppLogger();
   const leaseDurationMs = options.leaseDurationMs ?? 30_000;
   const maxAttempts = options.maxAttempts ?? 5;
   const baseBackoffMs = options.baseBackoffMs ?? 1_000;
@@ -306,6 +317,149 @@ export function createDeliveryWorker(options: WorkerOptions) {
     }
   }
 
+  async function leaseNextOverdueJourney(now = new Date()): Promise<JourneyRecord | null> {
+    const leaseUntil = new Date(now.getTime() + leaseDurationMs);
+    return Journey.findOneAndUpdate(
+      {
+        status: 'active',
+        graceDeadlineAt: { $lte: now },
+        $or: [{ leaseExpiresAt: null }, { leaseExpiresAt: { $lte: now } }],
+      },
+      {
+        $set: { leaseOwner: workerId, leaseExpiresAt: leaseUntil },
+      },
+      {
+        sort: { graceDeadlineAt: 1, _id: 1 },
+        returnDocument: 'after',
+      },
+    );
+  }
+
+  async function escalateLeasedJourney(journey: JourneyRecord, now = new Date()): Promise<boolean> {
+    const session = await mongoose.startSession();
+    let escalated = false;
+    try {
+      await session.withTransaction(async () => {
+        const current = await Journey.findOne(
+          { _id: journey._id, status: 'active', graceDeadlineAt: { $lte: now } },
+          null,
+          { session },
+        );
+        if (!current) {
+          await Journey.updateOne(
+            { _id: journey._id, leaseOwner: workerId },
+            { $set: { leaseOwner: null, leaseExpiresAt: null } },
+            { session },
+          );
+          return;
+        }
+
+        const contacts = await Contact.find(
+          {
+            _id: { $in: current.contactIds },
+            ownerId: current.ownerId,
+            status: 'verified',
+            revokedAt: null,
+          },
+          null,
+          { session },
+        ).sort({ createdAt: 1 });
+
+        if (contacts.length === 0) {
+          await Journey.updateOne(
+            { _id: current._id, status: 'active' },
+            {
+              $set: {
+                status: 'cancelled',
+                cancelledAt: now,
+                leaseOwner: null,
+                leaseExpiresAt: null,
+              },
+            },
+            { session },
+          );
+          return;
+        }
+
+        let incident = await Incident.findOne(
+          { ownerId: current.ownerId, idempotencyKey: current.escalationKey },
+          null,
+          { session },
+        );
+
+        if (!incident) {
+          const [createdIncident] = await Incident.create(
+            [
+              {
+                ownerId: current.ownerId,
+                idempotencyKey: current.escalationKey,
+                status: 'active',
+                mode: 'rehearsal',
+                recipientContactIds: contacts.map((c) => c._id),
+                note: `Overdue check-in escalation: ${current.label}`.slice(0, 200),
+              },
+            ],
+            { session },
+          );
+          incident = createdIncident;
+
+          const outboxDocs = contacts.map((contact) => {
+            const rawAckToken = generateOpaqueToken();
+            const rawOptOutToken = generateOpaqueToken();
+            return {
+              incidentId: incident!._id,
+              ownerId: current.ownerId,
+              contactId: contact._id,
+              contactLabel: contact.label,
+              channel: contact.channel,
+              kind: 'alert' as const,
+              state: 'Queued' as const,
+              attempts: 0,
+              nextAttemptAt: now,
+              ackTokenHash: hashToken(rawAckToken),
+              encryptedAckToken: encryptText(rawAckToken, options.crypto.encryptionKey),
+              optOutTokenHash: hashToken(rawOptOutToken),
+              encryptedOptOutToken: encryptText(rawOptOutToken, options.crypto.encryptionKey),
+            };
+          });
+          await Delivery.create(outboxDocs, { session, ordered: true });
+        }
+
+        await Journey.updateOne(
+          { _id: current._id, status: 'active' },
+          {
+            $set: {
+              status: 'escalated',
+              escalatedAt: now,
+              linkedIncidentId: incident._id,
+              leaseOwner: null,
+              leaseExpiresAt: null,
+            },
+          },
+          { session },
+        );
+        escalated = true;
+      });
+    } finally {
+      await session.endSession();
+    }
+    return escalated;
+  }
+
+  async function processOverdueJourneys(limit = 25, now = new Date()): Promise<number> {
+    let processed = 0;
+    while (processed < limit) {
+      const leased = await leaseNextOverdueJourney(now);
+      if (!leased) break;
+      const didEscalate = await escalateLeasedJourney(leased, now);
+      if (didEscalate) {
+        logger.info({ journeyId: leased._id.toString() }, 'Overdue journey escalated to outbox.');
+      }
+      processed += 1;
+    }
+    return processed;
+  }
+
   async function processDueDeliveries(limit = 25, now = new Date()): Promise<number> {
     let processed = 0;
     while (processed < limit) {
@@ -323,9 +477,10 @@ export function createDeliveryWorker(options: WorkerOptions) {
       if (!running || processing) return;
       processing = true;
       try {
+        await processOverdueJourneys();
         await processDueDeliveries();
       } catch {
-        console.error('Delivery worker batch error.');
+        logger.error({ workerId }, 'Delivery worker batch error.');
       } finally {
         processing = false;
         scheduleNext();
@@ -336,6 +491,8 @@ export function createDeliveryWorker(options: WorkerOptions) {
   return {
     workerId,
     leaseNextDelivery,
+    leaseNextOverdueJourney,
+    processOverdueJourneys,
     processDueDeliveries,
     start() {
       if (running) return;
@@ -389,10 +546,12 @@ async function runStandaloneWorker() {
   });
 
   const userCollection = mongoose.connection.collection('users');
+  const logger = createAppLogger();
   const worker = createDeliveryWorker({
     crypto,
     providers,
     appBaseUrl,
+    logger,
     async findSenderName(ownerId: string) {
       const user = await userCollection.findOne({ _id: new mongoose.Types.ObjectId(ownerId) });
       return typeof user?.name === 'string' && user.name ? user.name : 'ProtectHerZone user';
@@ -412,7 +571,7 @@ async function runStandaloneWorker() {
 
 if (typeof require !== 'undefined' && require.main === module) {
   runStandaloneWorker().catch(() => {
-    console.error('Delivery worker startup failed.');
+    createAppLogger({ level: 'error' }).error('Delivery worker startup failed.');
     process.exit(1);
   });
 }

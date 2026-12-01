@@ -10,7 +10,8 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "npm run build && node --test test/*.test.cjs"
+    "test": "npm run build && node --test test/*.test.cjs",
+    "load-test": "npm run build && node scripts/load-test.mjs"
   },
   "author": "Himanshu Dinkar",
   "license": "ISC",
@@ -25,14 +26,17 @@
     "joi": "^17.11.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.0.3",
-    "nodemailer": "^10.6.2"
+    "nodemailer": "^10.6.2",
+    "pino": "^10.4.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@types/autocannon": "^7.12.7",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^8.0.2",
+    "autocannon": "^9.0.0",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
     "mongodb-memory-server-core": "^10.4.0",
