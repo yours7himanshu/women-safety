@@ -1,7 +1,8 @@
+import PropTypes from 'prop-types';
 
 import { Link } from 'react-router-dom';
 // Import images from Assets folder
-import LiveLocationImg from '../Assets/Your Location.jpg';
+import LiveLocationImg from '../Assets/Live Location.jpg';
 import PoliceStationImg from '../Assets/Police.jpg';
 import SelfDefenceImg from '../Assets/Self Defence.jpg';
 import EmergencyImg from '../Assets/Emergency.jpg';
@@ -97,3 +98,10 @@ const Features = () => {
 };
 
 export default Features;
+
+FeatureCard.propTypes = {
+  image: PropTypes.string.isRequired,
+  title: PropTypes.string.isRequired,
+  description: PropTypes.string.isRequired,
+  route: PropTypes.string.isRequired,
+};

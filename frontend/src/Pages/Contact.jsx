@@ -6,7 +6,7 @@ function Contact() {
           {/* Header */}
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-gray-800 mb-4">Contact Us</h1>
-            <p className="text-gray-600">We'd love to hear from you! Send us a message and we'll respond as soon as possible.</p>
+            <p className="text-gray-600">We’d love to hear from you! Contact options and we’ll respond as soon as possible.</p>
           </div>
 
           {/* Contact Form Card */}

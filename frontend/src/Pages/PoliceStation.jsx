@@ -8,7 +8,11 @@ const PoliceStation = () => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // Get the current location with high accuracy
+    if (!navigator.geolocation) {
+      setError("Location is unavailable on this device.");
+      setLoading(false);
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const { latitude, longitude } = position.coords;
@@ -17,7 +21,6 @@ const PoliceStation = () => {
         setLoading(false);
       },
       (error) => {
-        console.error("Error getting location:", error);
         setError(error.message);
         setLoading(false);
       },
@@ -42,7 +45,7 @@ const PoliceStation = () => {
             </div>
             <h3 className="text-2xl font-semibold text-gray-700 mb-2">Finding Your Location</h3>
             <p className="text-gray-500 text-center max-w-md">
-              We're locating nearby police stations on the map. Please allow location access if prompted.
+              We’re locating nearby police stations on the map. Please allow location access if prompted.
             </p>
           </div>
         </div>

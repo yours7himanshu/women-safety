@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
+import { useEffect, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import axios from 'axios';
+import { request } from '../api';
 
 import { stationPopup } from "./stationPopup";
 
@@ -37,10 +38,11 @@ const MapWithPoliceStations = ({ lat, lng }) => {
       const url = 'https://overpass-api.de/api/interpreter';
 
       try {
-        const response = await axios.post(url, query, {
+        const response = await request(url, {
+          method: "POST", body: query,
           headers: { 'Content-Type': 'text/plain' }
         });
-        const policeStations = response.data.elements;
+        const policeStations = response.elements;
         setStations(policeStations);
 
         if (map) {
@@ -207,3 +209,8 @@ const MapWithPoliceStations = ({ lat, lng }) => {
 };
 
 export default MapWithPoliceStations;
+
+MapWithPoliceStations.propTypes = {
+  lat: PropTypes.number.isRequired,
+  lng: PropTypes.number.isRequired,
+};

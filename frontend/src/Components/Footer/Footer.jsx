@@ -1,5 +1,4 @@
-import React from 'react';
-import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin, FaHeart, FaShieldAlt, FaPhone } from 'react-icons/fa';
+import { FaFacebook, FaTwitter, FaInstagram, FaLinkedin, FaHeart, FaShieldAlt } from 'react-icons/fa';
 
 const Footer = () => {
   return (
@@ -29,7 +28,7 @@ const Footer = () => {
             </div>
             <p className="text-gray-600 leading-relaxed mb-6 max-w-md">
               Empowering women with comprehensive tools and resources for a safer tomorrow. 
-              Together, we're building a world where every woman feels secure and supported.
+              Together, we’re building a world where every woman feels secure and supported.
             </p>
           </div>
 
@@ -113,7 +112,7 @@ const Footer = () => {
             <div className="flex items-center text-gray-600 mb-4 md:mb-0">
               <span>&copy; {new Date().getFullYear()} ProtectHerZone. All rights reserved.</span>
               <FaHeart className="mx-2 text-pink-500 animate-pulse" />
-              <span className="text-gray-500">Made with love for women's safety</span>
+              <span className="text-gray-500">Made with love for women’s safety</span>
             </div>
             <div className="flex space-x-6 text-sm">
               <a href="/privacy" className="text-gray-500 hover:text-pink-600 transition-colors duration-300">

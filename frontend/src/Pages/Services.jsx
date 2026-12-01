@@ -1,4 +1,4 @@
-import React from 'react';
+import PropTypes from 'prop-types';
 
 const ServiceCard = ({ title, description, icon }) => {
   return (
@@ -64,3 +64,9 @@ function Services() {
 }
 
 export default Services;
+
+ServiceCard.propTypes = {
+  title: PropTypes.string.isRequired,
+  description: PropTypes.string.isRequired,
+  icon: PropTypes.node.isRequired,
+};

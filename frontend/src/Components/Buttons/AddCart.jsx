@@ -1,4 +1,4 @@
-import React from 'react';
+import PropTypes from 'prop-types';
 import { FaShoppingCart } from 'react-icons/fa';
 
 const AddToCartButton = ({ onClick }) => {
@@ -14,3 +14,7 @@ const AddToCartButton = ({ onClick }) => {
 };
 
 export default AddToCartButton;
+
+AddToCartButton.propTypes = {
+  onClick: PropTypes.func.isRequired,
+};

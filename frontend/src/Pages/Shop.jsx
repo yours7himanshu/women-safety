@@ -75,7 +75,7 @@ function Shop() {
             <div className="max-w-4xl mx-auto">
               <p className="text-lg md:text-xl text-pink-100 leading-relaxed mb-12">
                 Choosing us means choosing a trusted partner in your journey towards safety and empowerment. 
-                We prioritize your well-being by offering comprehensive resources tailored specifically to women's safety needs.
+                We prioritize your well-being by offering comprehensive resources tailored specifically to women’s safety needs.
               </p>
             </div>
 
@@ -91,9 +91,9 @@ function Shop() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.031 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
                 </div>
-                <h3 className="text-xl font-bold text-white mb-4">Expert Protection</h3>
+                <h3 className="text-xl font-bold text-white mb-4">Emergency dialling</h3>
                 <p className="text-pink-100 text-sm leading-relaxed">
-                  Built on expertise, compassion, and deep understanding of unique challenges women face today.
+                  Open the 112 dialler directly from the home page.
                 </p>
               </div>
 
@@ -107,9 +107,9 @@ function Shop() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
                 </div>
-                <h3 className="text-xl font-bold text-white mb-4">24/7 Support</h3>
+                <h3 className="text-xl font-bold text-white mb-4">Self-defence resources</h3>
                 <p className="text-pink-100 text-sm leading-relaxed">
-                  From practical self-defense techniques to cutting-edge safety tools, available round the clock.
+                  Browse practical self-defence information.
                 </p>
               </div>
 

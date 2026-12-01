@@ -3,7 +3,7 @@ import { Link} from "react-router-dom";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { useNavigate } from "react-router-dom";
-import axios from 'axios';
+import { request } from '../api';
 
 function SignUp() {
   const [name, setName] = useState("");
@@ -11,51 +11,19 @@ function SignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading,setLoading]=useState(false);
-  const backendUrl = import.meta.env.VITE_BACKEND_URL; 
   const navigate = useNavigate(); 
   
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
     setLoading(true);
-    
     try {
-      const response = await axios.post(`${backendUrl}/api/v1/u/register`, {
-        name, 
-        username, 
-        email, 
-        password
-      });
-      
-      const data = response.data;
-      if (data.accessToken) {
-        toast.success("Registration Successful!", {
-          position: "top-center",
-        });
-        setLoading(false);
-        
-        // Add a delay before navigation to let user see the toast
-        setTimeout(() => {
-          navigate("/login");
-        }, 2000);
-      } else {
-        setLoading(false);
-        toast.error(data.error?.message || "Registration failed. Please try again.", {
-          position: "top-center",
-        });
-      }
+      await request('/api/v1/u/register', { method: 'POST', body: { name, username, email, password } });
+      navigate('/login');
     } catch (error) {
+      toast.error(error.status === 422 ? 'Check your details. Use at least 10 password characters and at most 72 UTF-8 bytes.' :
+        error.status === 429 ? 'Too many attempts. Try again later.' : 'Could not complete registration. Try again.');
+    } finally {
       setLoading(false);
-      console.error('Registration error:', error);
-      
-      // Handle different types of errors
-      const errorMessage = error.response?.data?.error?.message || 
-                          error.response?.data?.message || 
-                          error.message || 
-                          "Registration failed. Please try again.";
-      
-      toast.error(errorMessage, {
-        position: "top-center",
-      });
     }
   }
 
@@ -76,7 +44,7 @@ function SignUp() {
 
         {/* Registration Form */}
         <div className="bg-white/80 mt-16 backdrop-blur-lg rounded-2xl shadow-2xl border border-pink-100 p-8">
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form className="space-y-5" method="post" onSubmit={handleSubmit}>
             {/* Name Field */}
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-pink-800 mb-2">
@@ -160,6 +128,7 @@ function SignUp() {
                 <input
                   id="password"
                   type="password"
+                  minLength={10}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"
@@ -216,6 +185,7 @@ function SignUp() {
             {/* Submit Button */}
             <button
               type="submit"
+              disabled={loading}
               className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-xl text-white bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-700 hover:to-rose-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-xl cursor-pointer"
             >
               <span className="absolute left-0 inset-y-0 flex items-center pl-3">

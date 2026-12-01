@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import axios from "axios";
+import { request } from "../../api";
 
 function NewsLetter() {
   const [email, setEmail] = useState("");
-  const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    const response = await axios.post(`${backendUrl}/api/v1/u/submit-newsletter`,{email});
-    if(response.data.success){
-      toast.success("You will be notified of our upcoming deals");
+  async function handleSubmit(event) {
+    event.preventDefault();
+    try {
+      await request('/api/v1/u/submit-newsletter', { method: 'POST', body: { email } });
+      toast.success('Subscription received.');
+    } catch {
+      toast.error('Subscription failed. Check your email and try again.');
     }
-
   }
 
   return (
