@@ -146,6 +146,28 @@ test('100 overlapping requests share a ready database pool', async () => {
   await Promise.all(responses.map((response) => response.json()));
 });
 
+test('guide uses the real session and CSRF boundary and invalid provider config leaves incidents available', async (t) => {
+  const route = '/api/v1/assistant/query';
+  const options = { method: 'POST', body: { message: 'I am in immediate danger' } };
+  assert.equal((await call(route, options)).status, 401);
+  const cookies = cookieHeader(await login(await register('GuideSession')));
+  assert.equal((await call(route, { ...options, cookies, csrf: false })).status, 403);
+  const response = await call(route, { ...options, cookies });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await response.json()).action, 'DIAL_112_AND_SOS');
+
+  const isolated = createApp({ ...env, ASSISTANT_PROVIDER: 'openai', LOG_LEVEL: 'silent' }).listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => isolated.close(resolve)));
+  if (!isolated.listening) await once(isolated, 'listening');
+  const isolatedBase = 'http://127.0.0.1:' + isolated.address().port;
+  const headers = { Cookie: cookies, Origin: origin, 'X-CSRF-Protection': '1', 'Content-Type': 'application/json' };
+  assert.equal((await fetch(isolatedBase + route, {
+    method: 'POST', headers, body: JSON.stringify(options.body),
+  })).status, 503);
+  assert.equal((await fetch(isolatedBase + '/api/v1/incidents', { headers })).status, 200);
+});
+
 test('auth mutation rate limiter rejects repeated attempts', async () => {
   let response;
   for (let i = 0; i < 16; i += 1) response = await post('login', {});
