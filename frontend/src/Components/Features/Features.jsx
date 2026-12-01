@@ -47,8 +47,8 @@ const Features = () => {
     },
     {
       image: EmergencyImg,
-      title: 'Emergency',
-      description: 'Open the emergency dialler for India.',
+      title: 'Safety Check-in & 112',
+      description: 'Alert verified contacts with live delivery status or call 112.',
       route: '/emergency'
     },
     {
@@ -59,8 +59,8 @@ const Features = () => {
     },
     {
       image: ContactImg,
-      title: 'Family Details',
-      description: 'See the current availability of trusted contacts.',
+      title: 'Trusted Contacts',
+      description: 'Invite, verify, block, or revoke trusted alert recipients.',
       route: '/familyDetails'
     },
     {

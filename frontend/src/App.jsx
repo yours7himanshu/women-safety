@@ -20,6 +20,8 @@ import Donation from "./Pages/Donation";
 import FamilyContactForm from "./Pages/FamilyContactForm";
 import DetailDisplay from "./Pages/DetailDisplay";
 import Message from "./Components/Message Sent/Message";
+import InviteResponse from "./Pages/InviteResponse";
+import RecipientAck from "./Pages/RecipientAck";
 
 
 
@@ -50,6 +52,9 @@ function App() {
         <Route path="/familyDetails" element = {<FamilyContactForm/>}/>
         <Route path="/detailDisplay" element = {<DetailDisplay/>}/>
         <Route path="/message" element = {<Message/>}/>
+        <Route path="/invite" element = {<InviteResponse/>}/>
+        <Route path="/invite/:token" element = {<InviteResponse/>}/>
+        <Route path="/ack/:token" element = {<RecipientAck/>}/>
 
 
 
