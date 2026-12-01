@@ -1,31 +1,34 @@
 const express = require('express');
-const axios = require('axios');
+const Joi = require('joi');
+const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 
-// Proxy route for Nominatim API
-router.get('/reverse', async (req, res) => {
-  const { lat, lon } = req.query;
+const coordinates = Joi.object({
+  lat: Joi.number().min(-90).max(90).required(),
+  lon: Joi.number().min(-180).max(180).required(),
+  format: Joi.string().valid('json'),
+});
 
-  if (!lat || !lon) {
-    return res.status(400).json({ error: 'lat and lon query parameters are required.' });
-  }
-
+router.get('/reverse', rateLimit({
+  windowMs: 1000, limit: 1, keyGenerator: () => 'public-geocoder',
+  message: { error: { message: 'Location lookup busy. Try again shortly.' } },
+}), async (req, res) => {
+  const { error, value } = coordinates.validate(req.query);
+  if (error) return res.status(400).json({ error: { message: 'Valid coordinates are required' } });
+  res.set('Cache-Control', 'no-store');
   try {
-    const response = await axios.get('https://nominatim.openstreetmap.org/reverse', {
-      params: {
-        format: 'json',
-        lat,
-        lon,
-      },
-      headers: {
-        'User-Agent': 'WomenSafetyBackend/1.0 (women-safety-worker)'
-      }
+    const upstream = new URL('https://nominatim.openstreetmap.org/reverse');
+    upstream.search = new URLSearchParams({ format: 'json', lat: value.lat, lon: value.lon });
+    const response = await fetch(upstream, {
+      headers: { 'User-Agent': 'ProtectHerZone/1.0', Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+      redirect: 'error',
     });
-    res.json(response.data);
-  } catch (error) {
-    console.error('Error fetching data from Nominatim API:', error);
-    res.status(500).json({ error: 'Error fetching data from Nominatim API', details: error.message });
+    if (response.ok) return res.json(await response.json());
+  } catch {
+    // Upstream details can contain the request coordinates.
   }
+  res.status(502).json({ error: { message: 'Location lookup unavailable' } });
 });
 
 module.exports = router;
